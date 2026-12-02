@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-12-02 — 예약 중복 실행 방지 (오늘 생성 기록 있으면 스킵)
+
+- 배경(사용자 요청): GitHub Actions 예약 실행이 지연되어 사용자가 Daily 워크플로우를 수동 실행. 지연된 예약 실행이 같은 날 다시 돌아 중복 생성되는 것을 방지.
+- 수정1(`scripts/config_loader.py`): `--skip-if-done-today` 플래그 추가.
+- 수정2(`scripts/main.py`): `already_generated_today()` 추가. 플래그가 켜져 있고 히스토리 저장 모드일 때 `history/generated_topics.json`에 오늘(KST) 날짜 기록이 있으면 실행을 건너뛰고 종료(exit 0). 스킵 시 `GITHUB_OUTPUT`에 `skipped=true` 기록.
+- 수정3(`.github/workflows/daily-short-ko.yml`): 예약(`schedule`) 실행에만 `--skip-if-done-today` 전달. 실행 전 `git pull --rebase origin main`으로 최신 히스토리 동기화(수동 실행분 반영). 스킵 시 히스토리 커밋/아티팩트 업로드 생략.
+- 검증: `py_compile` 2개 통과, 워크플로 YAML 파싱 통과, 오프라인 가드 로직 테스트(실제 히스토리 12-02 없음→False, 오늘 포함 임시 히스토리→True, 빈 히스토리→False) PASS. 외부 API 호출 없음.
+
+---
+
 ## 2026-11-16 — Gemini 4 Hydrogen 전환 + 무료 모델 조회 도구 + 시도 예산
 
 - 배경(사용자 요청·모델 목록 확인): `gemini-4-hydrogen`(2026-11 공개, 무료 티어) 확인. 기존 폴백 1순위 `gemini-3.7-flash`는 무료 티어 여부가 확인되지 않아(`?`) 무료 키에서 429/403만 유발. 4 시리즈는 `temperature` 미지원, `thinking_budget` 대신 `thinking_level`, thinking 토큰이 `max_output_tokens` 캡에 포함된다는 API 차이 존재.

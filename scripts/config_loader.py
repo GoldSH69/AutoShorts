@@ -182,6 +182,10 @@ def parse_args():
                        action='store_true',
                        help='히스토리 저장 안함 (테스트 시 오염 방지)')
     
+    parser.add_argument('--skip-if-done-today',
+                       action='store_true',
+                       help='오늘(KST) 생성 기록이 있으면 실행 건너뜀 (예약 중복 실행 방지)')
+    
     parser.add_argument('--schedule',
                        action='store_true',
                        help='예약 게시 강제 활성화 (config 설정을 덮어씀)')

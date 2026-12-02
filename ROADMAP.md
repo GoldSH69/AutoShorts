@@ -166,6 +166,9 @@
 ### 52. Gemini 4 Hydrogen 전환 + 무료 모델 조회 도구 (2026-11-16)
 * **내용**: `gemini-4-hydrogen`(무료 티어, 3.8 Flash 권장 업그레이드) 주력 전환. 폴백은 `3.8-flash → 3.6-flash → 3.5-flash-lite` 총 4개 체인으로 축소하고 무료 미확인 `3.7-flash`·preview·`-latest`·gemma·유료 4-argon/carbon 제외. `thinking_level: low`, `max_output_tokens 16384`, `max_total_seconds 900` 적용, 401/403/404/429는 재시도 없이 즉시 다음 모델로. 키 입력형 모델 조회 도구 `scripts/list_gemini_models.py` 신규(무료 여부 문서 기준 표기, `--verify` 접근 확인).
 
+### 53. 예약 중복 실행 방지 (2026-12-02)
+* **내용**: Actions 예약 지연으로 수동 실행 후 지연된 예약이 중복 실행되는 문제. `--skip-if-done-today` 플래그 추가, `main.py`가 오늘(KST) `history/generated_topics.json` 기록 존재 시 스킵. `daily-short-ko.yml`은 예약 실행에만 플래그를 전달하고 실행 전 최신 히스토리를 pull, 스킵 시 히스토리 커밋/아티팩트 업로드 생략. 수동(`workflow_dispatch`)은 기존대로 항상 실행.
+
 ---
 
 ## 🟨 향후 개선 아이디어 (Future Ideas)

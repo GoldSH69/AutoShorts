@@ -23,7 +23,7 @@ sys.path.insert(0, str(SCRIPT_DIR))
 from utils import (
     logger, setup_logging, get_project_root, get_output_dir,
     get_today_str, get_weekday, get_weekday_name_ko,
-    select_bgm, ensure_dir
+    select_bgm, ensure_dir, read_json
 )
 from config_loader import Config, parse_args
 from script_generator import ScriptGenerator
@@ -33,6 +33,15 @@ from subtitle_generator import SubtitleGenerator
 from video_composer import VideoComposer
 from youtube_uploader import YouTubeUploader, generate_upload_metadata
 from telegram_notifier import TelegramNotifier
+
+
+def already_generated_today(config):
+    """오늘(KST) 날짜의 생성 기록이 히스토리에 있는지 확인한다."""
+    history_config = config.get_history_config()
+    history_file = get_project_root() / history_config.get('file', 'history/generated_topics.json')
+    history = read_json(history_file)
+    today = get_today_str()
+    return any(topic.get('date') == today for topic in history.get('topics', []))
 
 
 def main():
@@ -75,6 +84,15 @@ def main():
     save_history = not args.no_history
     if not save_history:
         logger.info("🚫 히스토리 저장 OFF (--no-history)")
+    
+    # 오늘(KST) 이미 생성된 기록이 있으면 예약 중복 실행을 건너뜀
+    if args.skip_if_done_today and save_history and already_generated_today(config):
+        logger.info(f"⏭️ 오늘({get_today_str()}) 이미 생성된 기록이 있어 실행을 건너뜁니다.")
+        github_output = os.environ.get('GITHUB_OUTPUT')
+        if github_output:
+            with open(github_output, 'a') as f:
+                f.write("skipped=true\n")
+        return
     
     if not config.is_channel_enabled(language):
         logger.warning(f"채널이 비활성화 상태입니다: {language}")
