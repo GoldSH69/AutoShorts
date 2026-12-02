@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-12-02 — Gemini 신 SDK(google-genai) 전환 (thinking_level 실제 적용)
+
+- 배경(사용자 요청·실행 로그): 구 SDK `google-generativeai`가 `thinking_config`를 지원하지 않아 `thinking_unsupported`로 simple 모드(설정 없음)에 폴백 → Gemini 4 기본값 high로 동작. 이 때문에 180초 `504 Deadline Exceeded`·`gemini-3.8-flash` 429 quota·JSON 파싱 실패가 반복되고 900초 예산이 소진됨.
+- 수정1(`requirements.txt`): `google-generativeai>=0.8.0` → `google-genai>=1.0.0`.
+- 수정2(`scripts/script_generator.py`): import를 `from google import genai` + `from google.genai import types`로 교체. `genai.configure`/`GenerativeModel`/`request_options`/`_generate_content()` 제거. `genai.Client(api_key=..., http_options=types.HttpOptions(timeout=ms))` 생성.
+- 수정3: `_call_gemini`·`_call_gemini_simple`를 `client.models.generate_content(config=types.GenerateContentConfig(...))`로 재작성. Gemini 4는 `types.ThinkingConfig(thinking_level=...)`, 2.5 계열은 `thinking_budget` 사용. JSON 모드는 `response_mime_type='application/json'` 유지. 401/403/404/429는 `APIError.code` 기반 하드 실패로 분류.
+- 수정4(`.review_tmp/cta_mock.py`, `seq_sim.py`): 구 SDK 스텁 제거(신 SDK는 API 호출 없이 import 가능).
+- 검증: `py_compile` 통과, 3개 프로젝트 오프라인 mock PASS(Gemini 4 config에 `thinking_level=LOW`, timeout=180000ms, 429→하드 실패, 폴백 모델은 thinking 미전송), `.review_tmp` 2종 재실행 PASS. 실제 외부 API 호출 없음.
+- 참고: IR-Auto는 이미 `google-genai` 사용 중이었고, 이번에 `types.GenerateContentConfig`/`types.ThinkingConfig`/`HttpOptions`로 정합성만 맞춤.
+
+---
+
 ## 2026-12-02 — 예약 중복 실행 방지 (오늘 생성 기록 있으면 스킵)
 
 - 배경(사용자 요청): GitHub Actions 예약 실행이 지연되어 사용자가 Daily 워크플로우를 수동 실행. 지연된 예약 실행이 같은 날 다시 돌아 중복 생성되는 것을 방지.

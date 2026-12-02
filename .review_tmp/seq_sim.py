@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """오프라인 검증: U29 요일 재배치 후 순번 추적(_select_sequential_topic) 재생.
 
-- 외부 API 호출 없음: google.generativeai 모듈을 스텁으로 대체하고
-  read_json/write_json을 인메모리로 교체하므로 실제 히스토리 파일도 건드리지 않는다.
+- 외부 API 호출 없음: read_json/write_json을 인메모리로 교체하므로
+  실제 히스토리 파일도 건드리지 않는다.
 - 리뷰 후 삭제.
 """
 import copy
@@ -14,15 +14,6 @@ import types
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 os.environ.setdefault('GEMINI_API_KEY', 'offline-review-stub')
-
-# ── google.generativeai 스텁 (네트워크/SDK 로드 차단) ──
-stub = types.ModuleType('google.generativeai')
-stub.configure = lambda **kw: None
-stub.GenerativeModel = object
-google_pkg = types.ModuleType('google')
-google_pkg.generativeai = stub
-sys.modules.setdefault('google', google_pkg)
-sys.modules['google.generativeai'] = stub
 
 import script_generator as sg  # noqa: E402
 from config_loader import Config  # noqa: E402

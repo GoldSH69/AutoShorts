@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """오프라인 mock 검증: U2(A-2/A-7) CTA 판정 로직 실제 코드 경로 재생.
-외부 API 호출 없음(SDK 스텁). 리뷰 후 삭제."""
+외부 API 호출 없음. 리뷰 후 삭제."""
 import os
 import sys
 import types
@@ -13,14 +13,6 @@ except Exception:
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 os.environ.setdefault('GEMINI_API_KEY', 'offline-review-stub')
-
-stub = types.ModuleType('google.generativeai')
-stub.configure = lambda **kw: None
-stub.GenerativeModel = object
-gp = types.ModuleType('google')
-gp.generativeai = stub
-sys.modules.setdefault('google', gp)
-sys.modules['google.generativeai'] = stub
 
 import script_generator as sg  # noqa: E402
 from config_loader import Config  # noqa: E402

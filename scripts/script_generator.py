@@ -15,9 +15,10 @@ from utils import (
 from topic_inventory import get_topic_inventory
 
 try:
-    import google.generativeai as genai
+    from google import genai
+    from google.genai import types
 except ImportError:
-    logger.error("google-generativeai 패키지를 설치하세요")
+    logger.error("google-genai 패키지를 설치하세요 (pip install google-genai)")
     raise
 
 try:
@@ -113,17 +114,26 @@ class ScriptGenerator:
         self.config = config
         self.api_key = get_env('GEMINI_API_KEY', required=True)
         
-        genai.configure(api_key=self.api_key)
-        
         self.model_name = config.get_gemini_model()
         self.fallback_models = config.get_gemini_fallback_models()
         self.max_tokens = config.get_gemini_max_tokens()
         self.retry_count = config.get_gemini_retry_count()
         self.request_timeout = config.get_gemini_request_timeout()
-        self._timeout_option_unsupported = False
         self.thinking_budget = config.get('gemini', 'thinking_budget', default=2048)
         self.thinking_level = config.get('gemini', 'thinking_level', default='low')
         self.max_total_seconds = config.get('gemini', 'max_total_seconds', default=900)
+
+        # google-genai Client 생성 (HttpOptions.timeout 단위: ms)
+        timeout_ms = int(self.request_timeout * 1000)
+        try:
+            self.client = genai.Client(
+                api_key=self.api_key,
+                http_options=types.HttpOptions(timeout=timeout_ms),
+            )
+        except TypeError:
+            logger.warning("  http_options 미지원 SDK, 타임아웃 없이 생성")
+            self.client = genai.Client(api_key=self.api_key)
+
         # 마지막 호출 실패 성격 (True=재시도 무의미: 401/403/404/429)
         self.last_error_hard = False
         self.last_error_reason = ''
@@ -431,26 +441,9 @@ SNS 캡션 규칙:
         return False
         
     # ─── Gemini API 호출 ───
-    
-    def _generate_content(self, model, prompt):
-        """request_timeout을 적용해 generate_content 호출 (미지원 SDK면 옵션 없이 폴백)"""
-        if not self._timeout_option_unsupported:
-            try:
-                return model.generate_content(
-                    prompt,
-                    request_options={'timeout': self.request_timeout},
-                )
-            except TypeError as e:
-                msg = str(e).lower()
-                if 'request_options' in msg or 'unexpected keyword' in msg:
-                    logger.warning("  request_options 미지원 SDK, 타임아웃 없이 호출")
-                    self._timeout_option_unsupported = True
-                else:
-                    raise
-        return model.generate_content(prompt)
-    
+
     def _call_gemini(self, prompt, model_name, use_json_mode=True):
-        """Gemini API 호출 (모델 세대별 파라미터 자동 조정)"""
+        """Gemini API 호출 (google-genai SDK, 모델 세대별 파라미터 자동 조정)"""
         thinking = is_thinking_model(model_name)
         gemini4 = is_gemini4_model(model_name)
         self.last_error_hard = False
@@ -458,33 +451,37 @@ SNS 캡션 규칙:
 
         try:
             # Gemini 4/3 시리즈는 temperature 미지원(서버 무시)이므로 전송하지 않는다
-            gen_config = {
+            config_kwargs = {
                 'max_output_tokens': self.max_tokens,
+                'http_options': types.HttpOptions(
+                    timeout=int(self.request_timeout * 1000)
+                ),
             }
 
             if use_json_mode:
-                gen_config['response_mime_type'] = 'application/json'
+                config_kwargs['response_mime_type'] = 'application/json'
 
             if gemini4:
                 # Gemini 4: thinking_level(low/medium/high/xhigh). 기본 high → 명시값 사용
-                gen_config['thinking_config'] = {'thinking_level': self.thinking_level}
+                config_kwargs['thinking_config'] = types.ThinkingConfig(
+                    thinking_level=self.thinking_level
+                )
                 logger.info(f"  thinking_level={self.thinking_level}")
             elif thinking:
-                gen_config['thinking_config'] = {
-                    'thinking_budget': self.thinking_budget
-                }
+                config_kwargs['thinking_config'] = types.ThinkingConfig(
+                    thinking_budget=self.thinking_budget
+                )
                 logger.info(f"  thinking 모델, budget={self.thinking_budget}")
 
             mode_str = "JSON" if use_json_mode else "텍스트"
             think_str = "+thinking" if (thinking or gemini4) else ""
             logger.info(f"  호출: {model_name} [{mode_str}{think_str}]")
 
-            model = genai.GenerativeModel(
-                model_name,
-                generation_config=gen_config,
+            response = self.client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(**config_kwargs),
             )
-
-            response = self._generate_content(model, prompt)
 
             text = None
 
@@ -528,15 +525,16 @@ SNS 캡션 규칙:
         except Exception as e:
             error_str = str(e)
             lower = error_str.lower()
+            code = getattr(e, 'code', None)
 
             # 재시도해도 결과가 바뀌지 않는 오류 → 다음 모델로 즉시 이동
-            if '429' in error_str:
+            if code == 429 or '429' in error_str:
                 self._mark_hard_fail('할당량 초과')
-            elif '403' in error_str or 'permission' in lower:
+            elif code == 403 or '403' in error_str or 'permission' in lower:
                 self._mark_hard_fail('권한 없음')
-            elif '404' in error_str or 'not found' in lower:
+            elif code == 404 or '404' in error_str or 'not found' in lower:
                 self._mark_hard_fail('모델 없음')
-            elif '401' in error_str or 'api key' in lower:
+            elif code == 401 or '401' in error_str or 'api key' in lower:
                 self._mark_hard_fail('인증 실패')
 
             if self.last_error_hard:
@@ -561,14 +559,20 @@ SNS 캡션 규칙:
         self.last_error_hard = False
         self.last_error_reason = ''
         try:
-            gen_config = {
+            config_kwargs = {
                 'max_output_tokens': self.max_tokens,
+                'http_options': types.HttpOptions(
+                    timeout=int(self.request_timeout * 1000)
+                ),
             }
             if use_json_mode:
-                gen_config['response_mime_type'] = 'application/json'
+                config_kwargs['response_mime_type'] = 'application/json'
 
-            model = genai.GenerativeModel(model_name, generation_config=gen_config)
-            response = self._generate_content(model, prompt)
+            response = self.client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(**config_kwargs),
+            )
 
             if response and response.text:
                 logger.info(f"  ✅ 심플 모드 응답: {len(response.text)}자")
@@ -579,9 +583,10 @@ SNS 캡션 규칙:
             error_str = str(e)
             if 'response_mime_type' in error_str and use_json_mode:
                 return self._call_gemini_simple(prompt, model_name, use_json_mode=False)
-            if '429' in error_str:
+            code = getattr(e, 'code', None)
+            if code == 429 or '429' in error_str:
                 self._mark_hard_fail('할당량 초과')
-            elif '403' in error_str:
+            elif code == 403 or '403' in error_str:
                 self._mark_hard_fail('권한 없음')
             logger.error(f"  ❌ 심플 모드도 실패: {error_str[:200]}")
             return None

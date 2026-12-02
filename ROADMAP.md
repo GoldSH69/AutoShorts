@@ -169,6 +169,9 @@
 ### 53. 예약 중복 실행 방지 (2026-12-02)
 * **내용**: Actions 예약 지연으로 수동 실행 후 지연된 예약이 중복 실행되는 문제. `--skip-if-done-today` 플래그 추가, `main.py`가 오늘(KST) `history/generated_topics.json` 기록 존재 시 스킵. `daily-short-ko.yml`은 예약 실행에만 플래그를 전달하고 실행 전 최신 히스토리를 pull, 스킵 시 히스토리 커밋/아티팩트 업로드 생략. 수동(`workflow_dispatch`)은 기존대로 항상 실행.
 
+### 54. Gemini 신 SDK(google-genai) 전환 (2026-12-02)
+* **내용**: 구 `google-generativeai`가 `thinking_config`를 거부해 Gemini 4가 기본 high로 동작하던 문제. `google-genai>=1.0.0`으로 교체하고 `types.GenerateContentConfig`/`types.ThinkingConfig`/`types.HttpOptions(timeout=ms)` 사용. Gemini 4는 `thinking_level=low` 실제 적용, 401/403/404/429는 `APIError.code` 기반 즉시 폴백. `request_options`·`_generate_content()` 제거. 오프라인 mock 3종 PASS.
+
 ---
 
 ## 🟨 향후 개선 아이디어 (Future Ideas)
