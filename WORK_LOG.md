@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-12-03 — 3단계: `ping` 잡 추가 (무API 연결 테스트)
+
+- 배경: Worker 배포 전에 GitHub dispatch가 정상 동작하는지 확인해야 하지만, 실제 작업이 실행되면 Gemini/Pexels/YouTube API를 호출한다. `ping=true`로 본 작업을 job 단위로 skip하는 경로를 추가.
+- 수정: `daily-short-ko.yml`, `performance-monthly.yml`에 `ping`(boolean, 기본 false) 입력과 `ping` 잡 추가. 본 작업 잡에는 `if: ${{ !inputs.ping }}` 적용.
+- 동작: `ping` 미지정(기본 false)이면 기존과 완전히 동일하게 실행. `ping=true`면 ping 잡만 성공하고 본 작업은 skipped → 외부 API 호출 0회.
+- 문서: README의 `/test` 사용 조건("ping 입력 추가 후 사용")이 이제 충족됨.
+- 검증: 4개 저장소 YAML 파싱 + 구조 검사(`ping` 입력/잡, 본 작업 `if`, `schedule` 없음) 통과. 외부 API 호출 없음.
+- 후속(사용자): Worker 배포 → `/test` 4회 → Actions에서 ping 성공·본 작업 skipped 확인.
+
+---
+
 ## 2026-12-03 — 2단계: Cloudflare Worker 스케줄러 작성
 
 - 배경: GitHub cron 제거 후 정시 실행을 담당할 외부 트리거가 필요. GitHub `schedule` 대신 Cloudflare Cron이 `workflow_dispatch`를 호출.

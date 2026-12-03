@@ -34,7 +34,12 @@ on:
         required: false
         default: false
         type: boolean
-        
+      ping:
+        description: '연결 테스트 (true면 실제 작업을 skip)'
+        required: false
+        default: false
+        type: boolean
+
 permissions:
   contents: write             
   
@@ -50,7 +55,17 @@ env:
   YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
 
 jobs:
+  ping:
+    name: 🏓 Ping (연결 테스트)
+    if: ${{ inputs.ping }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: ✅ 핑 성공
+        run: echo "ping ok — 실제 작업은 실행하지 않았습니다."
+
   generate-short:
+    if: ${{ !inputs.ping }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 

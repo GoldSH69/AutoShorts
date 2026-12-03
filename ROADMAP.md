@@ -181,6 +181,9 @@
 ### 57. Cloudflare Worker 스케줄러 추가 (2026-12-03)
 * **내용**: `infra/cloudflare-worker/`에 `workflow_dispatch` 호출용 Worker 작성. UTC 크론 4개(AutoShorts 09:00·IR-Auto 09:30·AShorts 10:00·통계 토 11:00 KST) 정의, 재시도(네트워크·5xx·429 3회), `/health`·`/test`·`/run` 엔드포인트(`TEST_TOKEN` 인증). 배포·시크릿 등록은 사용자 수행. 오프라인 단위 테스트 13개 통과.
 
+### 58. `ping` 잡 추가 — 무API 연결 테스트 (2026-12-03)
+* **내용**: `daily-short-ko.yml`·`performance-monthly.yml`에 `ping`(기본 false) 입력과 `ping` 잡 추가, 본 작업 잡에 `if: ${{ !inputs.ping }}` 적용. `ping=true`면 본 작업을 job 단위로 skip하여 Gemini/Pexels/YouTube 호출 0회로 Worker dispatch를 검증할 수 있음. 기본값(false)에서는 기존 동작과 동일.
+
 ---
 
 ## 🟨 향후 개선 아이디어 (Future Ideas)

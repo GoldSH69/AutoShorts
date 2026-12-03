@@ -70,8 +70,8 @@ GitHub Actions `schedule`의 6~15시간 지연을 제거하고, Cloudflare Worke
 - [ ] **(사용자 실행)** `wrangler deploy` 후 대시보드에서 크론 4개 확인
 
 ### 3단계 — 테스트 (외부 API 0회)
-- [ ] 4개 워크플로에 `ping` 입력/잡 추가 (AutoShorts daily, IR-Auto daily, AShorts daily, performance-monthly)
-- [ ] Worker 테스트 엔드포인트로 4개 dispatch 확인
+- [x] 4개 워크플로에 `ping` 입력/잡 추가 (AutoShorts daily, IR-Auto daily, AShorts daily, performance-monthly)
+- [ ] **(사용자 실행)** Worker 배포 후 `/test`로 4개 dispatch 확인
 - [ ] Actions 실행 기록 + ping 잡 성공 + 본 작업 skipped 확인
 
 ### 4단계 — 문서/푸시
