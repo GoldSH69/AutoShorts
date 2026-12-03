@@ -50,12 +50,12 @@ GitHub Actions `schedule`의 6~15시간 지연을 제거하고, Cloudflare Worke
 - [x] AutoShorts `manual-trigger.yml`
 - [x] AutoShorts `resend-video.yml` (`run_id` 숫자 검증, `workflow` 화이트리스트)
 - [x] AutoShorts `performance-monthly.yml` — **입력 없음(N/A)**, `ping`은 3단계
-- [ ] IR-Auto `daily-short-ko.yml`
-- [ ] IR-Auto `manual-trigger.yml`
-- [ ] IR-Auto `resend-video.yml` — 파일 없음(N/A)
-- [ ] AShorts `daily-short-en.yml`
-- [ ] AShorts `manual-trigger.yml`
-- [ ] AShorts `resend-video.yml`
+- [x] IR-Auto `daily-short-ko.yml`
+- [x] IR-Auto `manual-trigger.yml`
+- [x] IR-Auto `resend-video.yml` — 파일 없음(N/A)
+- [x] AShorts `daily-short-en.yml`
+- [x] AShorts `manual-trigger.yml`
+- [x] AShorts `resend-video.yml`
 
 ### 2단계 — Cloudflare Worker
 - [ ] `infra/cloudflare-worker/src/index.js`
