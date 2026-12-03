@@ -36,6 +36,9 @@ GitHub Actions `schedule`의 6~15시간 지연을 제거하고, Cloudflare Worke
 
 ## 4. 전체 계획 및 완료 상태
 
+> 배포(`wrangler deploy`)와 Secret 등록은 **사용자만** 수행합니다.
+> Worker는 저장소에 코드만 올리고, 시크릿은 절대 커밋하지 않습니다.
+
 ### 0단계 — GitHub cron 제거
 - [x] AutoShorts `daily-short-ko.yml` (기존 `27 16 * * *` 제거)
 - [x] AutoShorts `performance-monthly.yml` (기존 `0 20 * * 5` 제거)
@@ -58,10 +61,13 @@ GitHub Actions `schedule`의 6~15시간 지연을 제거하고, Cloudflare Worke
 - [x] AShorts `resend-video.yml`
 
 ### 2단계 — Cloudflare Worker
-- [ ] `infra/cloudflare-worker/src/index.js`
-- [ ] `infra/cloudflare-worker/wrangler.toml`
-- [ ] 크론 4개 등록
-- [ ] `GITHUB_PAT` Secret 등록 (무기한, 3개 저장소, Actions: Read and write)
+- [x] `infra/cloudflare-worker/src/index.js` (cron 4개 매핑, 재시도 3회, `/health`·`/test`·`/run`)
+- [x] `infra/cloudflare-worker/wrangler.toml` (크론 4개 정의)
+- [x] `infra/cloudflare-worker/README.md` (배포·시크릿·검증·롤백 절차)
+- [x] 오프라인 단위 테스트 13개 통과 (fetch 스텁, 외부 API 호출 0회)
+- [ ] **(사용자 실행)** `wrangler secret put GITHUB_PAT` — 무기한, 3개 저장소, Actions: Read and write
+- [ ] **(사용자 실행)** `wrangler secret put TEST_TOKEN` — `/test`·`/run` 인증용
+- [ ] **(사용자 실행)** `wrangler deploy` 후 대시보드에서 크론 4개 확인
 
 ### 3단계 — 테스트 (외부 API 0회)
 - [ ] 4개 워크플로에 `ping` 입력/잡 추가 (AutoShorts daily, IR-Auto daily, AShorts daily, performance-monthly)

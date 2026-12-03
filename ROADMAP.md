@@ -178,6 +178,9 @@
 ### 56. 워크플로 입력 주입 수정 (2026-12-03)
 * **내용**: `${{ github.event.inputs.* }}`를 `run:`에 직접 넣던 경로를 `env:` 경유로 변경. AutoShorts `daily-short-ko.yml`·`manual-trigger.yml`에 카테고리/언어/요일 화이트리스트 검증 추가, `resend-video.yml`에 `run_id` 숫자·`workflow` 화이트리스트 검증 추가. `performance-monthly.yml`은 `workflow_dispatch` 입력이 없어 대상 없음(무API `ping` 테스트는 3단계에서 추가). IR-Auto/AShorts는 후속.
 
+### 57. Cloudflare Worker 스케줄러 추가 (2026-12-03)
+* **내용**: `infra/cloudflare-worker/`에 `workflow_dispatch` 호출용 Worker 작성. UTC 크론 4개(AutoShorts 09:00·IR-Auto 09:30·AShorts 10:00·통계 토 11:00 KST) 정의, 재시도(네트워크·5xx·429 3회), `/health`·`/test`·`/run` 엔드포인트(`TEST_TOKEN` 인증). 배포·시크릿 등록은 사용자 수행. 오프라인 단위 테스트 13개 통과.
+
 ---
 
 ## 🟨 향후 개선 아이디어 (Future Ideas)

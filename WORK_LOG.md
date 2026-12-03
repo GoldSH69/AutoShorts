@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-12-03 — 2단계: Cloudflare Worker 스케줄러 작성
+
+- 배경: GitHub cron 제거 후 정시 실행을 담당할 외부 트리거가 필요. GitHub `schedule` 대신 Cloudflare Cron이 `workflow_dispatch`를 호출.
+- 추가(`infra/cloudflare-worker/`):
+  - `src/index.js` — UTC cron 4개 → 저장소/워크플로 매핑, dispatch(재시도 3회: 네트워크·5xx·429만, 4xx 즉시 중단), `/health`·`/test`·`/run` 엔드포인트(`TEST_TOKEN` 인증).
+  - `wrangler.toml` — 크론 4개 정의: `0 0 * * *`(AutoShorts 09:00), `30 0 * * *`(IR-Auto 09:30), `0 1 * * *`(AShorts 10:00), `0 2 * * 6`(통계 토 11:00).
+  - `README.md` — 발급/배포/검증/롤백 절차. `package.json`, `.gitignore`(node_modules·.wrangler·.dev.vars).
+- 보안: Worker에는 `GITHUB_PAT`·`TEST_TOKEN` 두 시크릿만 등록. Gemini/Pexels/YouTube 키는 기존처럼 GitHub Secrets에만 존재하며 시크릿은 저장소에 커밋하지 않음.
+- 설계: 통계(`performance-monthly`)도 Worker 크론 4번째로 포함. 단, `ping` 잡은 3단계에서 추가.
+- 검증(외부 API 호출 0회): `node --check` 통과, `wrangler.toml` TOML 파싱·크론 4개 확인, fetch 스텁 기반 단위 테스트 13개 통과(cron 매핑·`ping` 전송·401/403·재시도·422 즉시 실패·PAT 미설정).
+- 후속: 사용자가 `wrangler secret put` 2개 + `wrangler deploy` → 3단계 `ping` 테스트.
+
+---
+
 ## 2026-12-03 — 1단계: 워크플로 입력 주입 수정 (AutoShorts)
 
 - 배경: `${{ github.event.inputs.* }}`를 `run:` 셸에 직접 넣어, PAT/쓰기 권한자가 입력값으로 임의 명령을 실행하고 러너 시크릿(유튜브 토큰 등)을 탈취할 수 있는 경로가 있었음. Cloudflare Worker에 무기한 PAT을 맡기기 전에 차단.

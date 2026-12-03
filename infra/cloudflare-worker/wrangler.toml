@@ -1,0 +1,21 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "autoshorts-scheduler"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# cron은 UTC 기준. 각 주석의 KST는 한국 표준시(UTC+9).
+[triggers]
+crons = [
+  "0 0 * * *",  # AutoShorts 일일      — 09:00 KST
+  "30 0 * * *", # IR-Auto 일일         — 09:30 KST
+  "0 1 * * *",  # AShorts 일일         — 10:00 KST
+  "0 2 * * 6",  # AutoShorts 월간 성과 — 토 11:00 KST
+]
+
+[vars]
+WORKFLOW_REF = "main"
+
+# 시크릿은 대시보드 또는 `wrangler secret put`으로 등록한다. (파일에 절대 저장하지 않음)
+#   GITHUB_PAT  : Fine-grained PAT, 3개 저장소, Actions: Read and write
+#   TEST_TOKEN  : /test, /run 수동 엔드포인트 인증 토큰 (임의의 긴 문자열)
