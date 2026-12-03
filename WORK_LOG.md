@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-12-03 — Cloudflare Worker 배포 및 1차 검증 완료
+
+- 배포: Worker `autoshorts-scheduler` (Free 플랜). 크론 4개 등록.
+- 시크릿: `GITHUB_PAT`(무기한, 3개 저장소, Actions: Read and write), `TEST_TOKEN` 등록.
+- 검증: `/test?target=autoshorts` → `ok: true`, `status: 204`, `attempts: 1` (ping=true 전달 확인).
+  - 이 결과로 PAT 권한·`main` ref·워크플로 파일명·dispatch 경로가 모두 정상임이 확인됨.
+- 미검증: `ir-auto`, `ashorts`, `performance`는 `/test` 미실시 → 첫 자동 실행 결과로 확인 예정.
+- 첫 자동 실행: 2026-12-04 09:00 KST(AutoShorts) → 09:30(IR-Auto) → 10:00(AShorts), 통계는 토 11:00.
+- 참고: 무료 한도는 크론 5개/계정, Worker 100개/계정. 배포 중 기존 Worker 1개를 사용자가 삭제했으나(용도 확인 필요) 이번 구성에는 영향 없음.
+- 검증 결과는 `PLAN_SCHEDULER.md` 7장 "배포 기록"에 정리.
+
+---
+
 ## 2026-12-03 — 3단계: `ping` 잡 추가 (무API 연결 테스트)
 
 - 배경: Worker 배포 전에 GitHub dispatch가 정상 동작하는지 확인해야 하지만, 실제 작업이 실행되면 Gemini/Pexels/YouTube API를 호출한다. `ping=true`로 본 작업을 job 단위로 skip하는 경로를 추가.

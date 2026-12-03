@@ -65,14 +65,15 @@ GitHub Actions `schedule`의 6~15시간 지연을 제거하고, Cloudflare Worke
 - [x] `infra/cloudflare-worker/wrangler.toml` (크론 4개 정의)
 - [x] `infra/cloudflare-worker/README.md` (배포·시크릿·검증·롤백 절차)
 - [x] 오프라인 단위 테스트 13개 통과 (fetch 스텁, 외부 API 호출 0회)
-- [ ] **(사용자 실행)** `wrangler secret put GITHUB_PAT` — 무기한, 3개 저장소, Actions: Read and write
-- [ ] **(사용자 실행)** `wrangler secret put TEST_TOKEN` — `/test`·`/run` 인증용
-- [ ] **(사용자 실행)** `wrangler deploy` 후 대시보드에서 크론 4개 확인
+- [x] `wrangler secret put GITHUB_PAT` — 무기한, 3개 저장소, Actions: Read and write (2026-12-03 사용자 등록)
+- [x] `wrangler secret put TEST_TOKEN` — `/test`·`/run` 인증용 (2026-12-03 사용자 등록)
+- [x] `wrangler deploy` — Worker `autoshorts-scheduler` 배포 완료, 크론 4개 등록 (2026-12-03 사용자 실행)
 
 ### 3단계 — 테스트 (외부 API 0회)
 - [x] 4개 워크플로에 `ping` 입력/잡 추가 (AutoShorts daily, IR-Auto daily, AShorts daily, performance-monthly)
-- [ ] **(사용자 실행)** Worker 배포 후 `/test`로 4개 dispatch 확인
-- [ ] Actions 실행 기록 + ping 잡 성공 + 본 작업 skipped 확인
+- [x] `/test?target=autoshorts` → `ok: true`, `status: 204`, `attempts: 1` (2026-12-03)
+- [ ] `/test?target=ir-auto`·`ashorts`·`performance` — 미실시, 첫 자동 실행 결과로 확인 예정
+- [ ] Actions 실행 기록 + ping 잡 성공 + 본 작업 skipped 화면 확인 (사용자)
 
 ### 4단계 — 문서/푸시
 - [x] AutoShorts `WORK_LOG.md` + 이 문서
@@ -92,3 +93,17 @@ GitHub Actions `schedule`의 6~15시간 지연을 제거하고, Cloudflare Worke
 - 실제 Gemini/Pexels/YouTube API 호출 금지.
 - `py_compile`, YAML/JSON 파싱, 오프라인 검증만 수행.
 - 테스트는 `ping=true`로 본 작업을 job 단위로 skip.
+
+## 7. 배포 기록 (2026-12-03)
+
+| 항목 | 값 |
+|---|---|
+| Worker 이름 | `autoshorts-scheduler` |
+| 배포 위치 | Cloudflare 계정 (Free 플랜) |
+| 크론 트리거 | 4개 / 무료 한도 5개 |
+| 시크릿 | `GITHUB_PAT`, `TEST_TOKEN` 등록 완료 |
+| 검증 | `/test?target=autoshorts` → `ok: true`, `status: 204` |
+
+- Worker 주소(`https://autoshorts-scheduler.<서브도메인>.workers.dev`)는 대시보드 **Workers & Pages → autoshorts-scheduler → Domains & Routes**에서 확인.
+- 첫 자동 실행: 2026-12-04 09:00 KST (AutoShorts) → 09:30 IR-Auto → 10:00 AShorts.
+- 참고: 무료 한도는 **크론 5개/계정**, **Worker 100개/계정**이다. Worker 개수 때문에 기존 Worker를 삭제할 필요는 없다.

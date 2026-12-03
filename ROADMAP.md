@@ -179,7 +179,7 @@
 * **내용**: `${{ github.event.inputs.* }}`를 `run:`에 직접 넣던 경로를 `env:` 경유로 변경. AutoShorts `daily-short-ko.yml`·`manual-trigger.yml`에 카테고리/언어/요일 화이트리스트 검증 추가, `resend-video.yml`에 `run_id` 숫자·`workflow` 화이트리스트 검증 추가. `performance-monthly.yml`은 `workflow_dispatch` 입력이 없어 대상 없음(무API `ping` 테스트는 3단계에서 추가). IR-Auto/AShorts는 후속.
 
 ### 57. Cloudflare Worker 스케줄러 추가 (2026-12-03)
-* **내용**: `infra/cloudflare-worker/`에 `workflow_dispatch` 호출용 Worker 작성. UTC 크론 4개(AutoShorts 09:00·IR-Auto 09:30·AShorts 10:00·통계 토 11:00 KST) 정의, 재시도(네트워크·5xx·429 3회), `/health`·`/test`·`/run` 엔드포인트(`TEST_TOKEN` 인증). 배포·시크릿 등록은 사용자 수행. 오프라인 단위 테스트 13개 통과.
+* **내용**: `infra/cloudflare-worker/`에 `workflow_dispatch` 호출용 Worker 작성. UTC 크론 4개(AutoShorts 09:00·IR-Auto 09:30·AShorts 10:00·통계 토 11:00 KST) 정의, 재시도(네트워크·5xx·429 3회), `/health`·`/test`·`/run` 엔드포인트(`TEST_TOKEN` 인증). 오프라인 단위 테스트 13개 통과. (2026-12-03) `autoshorts-scheduler`로 배포 완료, `/test?target=autoshorts` 204 확인.
 
 ### 58. `ping` 잡 추가 — 무API 연결 테스트 (2026-12-03)
 * **내용**: `daily-short-ko.yml`·`performance-monthly.yml`에 `ping`(기본 false) 입력과 `ping` 잡 추가, 본 작업 잡에 `if: ${{ !inputs.ping }}` 적용. `ping=true`면 본 작업을 job 단위로 skip하여 Gemini/Pexels/YouTube 호출 0회로 Worker dispatch를 검증할 수 있음. 기본값(false)에서는 기존 동작과 동일.
