@@ -112,6 +112,7 @@ GitHub Actions `schedule`의 6~15시간 지연을 제거하고, Cloudflare Worke
 | 크론 트리거 | 3개 / 무료 한도 5개 (초기 4개 → AShorts 중지) |
 | 시크릿 | `GITHUB_PAT`, `TEST_TOKEN` 등록 완료 |
 | 검증 | `/test?target=autoshorts` → `ok: true`, `status: 204` |
+| 최종 확인 | `/health` → `GITHUB_PAT`·`TEST_TOKEN` true, 활성 크론 3개(`autoshorts`·`ir-auto`·`performance`), `ashorts`는 `scheduled: false`(수동 전용) |
 | 요일 표기 | 통계는 `0 2 * * SAT` (Cloudflare는 1=일 … 7=토) |
 
 - Worker 주소(`https://autoshorts-scheduler.<서브도메인>.workers.dev`)는 대시보드 **Workers & Pages → autoshorts-scheduler → Domains & Routes**에서 확인.
