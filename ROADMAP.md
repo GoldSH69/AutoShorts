@@ -172,6 +172,9 @@
 ### 54. Gemini 신 SDK(google-genai) 전환 (2026-12-02)
 * **내용**: 구 `google-generativeai`가 `thinking_config`를 거부해 Gemini 4가 기본 high로 동작하던 문제. `google-genai>=1.0.0`으로 교체하고 `types.GenerateContentConfig`/`types.ThinkingConfig`/`types.HttpOptions(timeout=ms)` 사용. Gemini 4는 `thinking_level=low` 실제 적용, 401/403/404/429는 `APIError.code` 기반 즉시 폴백. `request_options`·`_generate_content()` 제거. 오프라인 mock 3종 PASS.
 
+### 55. 정시 실행 전환 — GitHub cron 제거 (2026-12-03)
+* **내용**: GitHub `schedule`이 6~15시간 지연되어 정시 발행 불가. 3개 저장소의 GitHub cron을 제거하고 Cloudflare Worker(`workflow_dispatch`) 트리거로 이전. 전체 계획/상태는 `PLAN_SCHEDULER.md` 참고. 수동 실행(`workflow_dispatch`)과 입력값은 그대로 유지.
+
 ---
 
 ## 🟨 향후 개선 아이디어 (Future Ideas)

@@ -1,8 +1,8 @@
 name: 🇰🇷 Daily Korean Short
 
 on:
-  schedule:
-    - cron: '27 16 * * *' # 한국 시간 오전 1시 27분 (KST) — GitHub 예약 지연 2~4시간 감안해 앞당김
+  # 스케줄 실행은 Cloudflare Worker(workflow_dispatch)로 이전 — GitHub cron 지연 회피
+  # (2026-12-03) GitHub cron 제거. 수동 실행(workflow_dispatch)은 그대로 유지.
     
   workflow_dispatch:
     inputs:

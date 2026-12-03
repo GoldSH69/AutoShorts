@@ -1,0 +1,83 @@
+# 스케줄러 전환 계획 (2026-12-03)
+
+이 문서는 **3개 저장소(AutoShorts / IR-Auto / AShorts) 공통 작업 계획**과 완료 상태를 기록합니다.
+작업 내용 자체는 각 저장소의 문서에 기록하고, 이 문서는 전체 진행 상황만 관리합니다.
+
+## 1. 목표
+
+GitHub Actions `schedule`의 6~15시간 지연을 제거하고, Cloudflare Worker가 정시에 `workflow_dispatch`를 호출하도록 전환한다.
+
+```
+[Cloudflare Worker 크론] --(정시 POST)--> [GitHub API] --> [GitHub Actions]
+                                                          └ 기존 워크플로 그대로 실행
+```
+
+## 2. 확정 사항
+
+| 항목 | 결정 |
+|---|---|
+| AutoShorts 공개 여부 | **퍼블릭 유지** (Actions 무료 무제한) |
+| 인증 | 무기한 Fine-grained PAT 1개 (3개 저장소, Actions: Read and write) |
+| 입력 주입 수정(1단계) | **포함** |
+| GitHub cron | **전부 제거** (외부 트리거만 사용) |
+| 테스트 | `ping=true`로 본 작업 skip, Gemini/Pexels/YouTube 호출 **0회** |
+
+## 3. 최종 스케줄 (KST)
+
+| 순서 | 저장소 | 워크플로 | 시작(KST) | UTC cron |
+|---|---|---|---|---|
+| 1 | AutoShorts | `daily-short-ko.yml` | 09:00 | `0 0 * * *` |
+| 2 | IR-Auto | `daily-short-ko.yml` | 09:30 | `30 0 * * *` |
+| 3 | AShorts | `daily-short-en.yml` | 10:00 | `0 1 * * *` |
+| 4 | AutoShorts | `performance-monthly.yml` | 토 11:00 | `0 2 * * 6` |
+
+- 무료 크론 5개 중 4개 사용.
+- AShorts는 10:00 실행이라 기존과 게시 날짜가 동일(07:00·07:30은 지난 시각, 23:00은 아직 안 지난 시각).
+
+## 4. 전체 계획 및 완료 상태
+
+### 0단계 — GitHub cron 제거
+- [x] AutoShorts `daily-short-ko.yml` (기존 `27 16 * * *` 제거)
+- [x] AutoShorts `performance-monthly.yml` (기존 `0 20 * * 5` 제거)
+- [x] IR-Auto `daily-short-ko.yml` (기존 `0 17 * * *` 제거)
+- [x] AShorts `daily-short-en.yml` (기존 `12 17 * * *` 제거)
+
+### 1단계 — 입력 주입 수정 (보안)
+`${{ github.event.inputs.* }}`를 `run:` 셸에 직접 넣지 않고 `env:`를 거치도록 변경한다.
+
+- [ ] AutoShorts `daily-short-ko.yml`
+- [ ] AutoShorts `manual-trigger.yml`
+- [ ] IR-Auto `daily-short-ko.yml`
+- [ ] IR-Auto `manual-trigger.yml`
+- [ ] AShorts `daily-short-en.yml`
+- [ ] AShorts `manual-trigger.yml`
+
+### 2단계 — Cloudflare Worker
+- [ ] `infra/cloudflare-worker/src/index.js`
+- [ ] `infra/cloudflare-worker/wrangler.toml`
+- [ ] 크론 4개 등록
+- [ ] `GITHUB_PAT` Secret 등록 (무기한, 3개 저장소, Actions: Read and write)
+
+### 3단계 — 테스트 (외부 API 0회)
+- [ ] 4개 워크플로에 `ping` 입력/잡 추가
+- [ ] Worker 테스트 엔드포인트로 4개 dispatch 확인
+- [ ] Actions 실행 기록 + ping 잡 성공 + 본 작업 skipped 확인
+
+### 4단계 — 문서/푸시
+- [x] AutoShorts `WORK_LOG.md` + 이 문서
+- [x] IR-Auto `p-book/project_261203.md`
+- [x] AShorts `WORK_LOG.md`
+
+## 5. 저장소별 작업 기록 위치
+
+| 저장소 | 기록 위치 |
+|---|---|
+| AutoShorts | `WORK_LOG.md`, `PLAN_SCHEDULER.md`(이 문서) |
+| IR-Auto | `p-book/project_YYMMDD.md` |
+| AShorts | `WORK_LOG.md` |
+
+## 6. 검증 원칙
+
+- 실제 Gemini/Pexels/YouTube API 호출 금지.
+- `py_compile`, YAML/JSON 파싱, 오프라인 검증만 수행.
+- 테스트는 `ping=true`로 본 작업을 job 단위로 skip.

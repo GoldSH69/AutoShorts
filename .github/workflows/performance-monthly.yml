@@ -10,8 +10,8 @@ name: 📊 Performance Monthly
 #   재동의 전에는 수집이 빈손으로 끝나고 리포트는 "수집 데이터 없음" 안내.
 
 on:
-  schedule:
-    - cron: '0 20 * * 5' # 토요일 오전 5시 (KST)
+  # 스케줄 실행은 Cloudflare Worker(workflow_dispatch)로 이전 — GitHub cron 지연 회피
+  # (2026-12-03) GitHub cron 제거. 수동 실행(workflow_dispatch)은 그대로 유지.
 
   workflow_dispatch:
 

@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-12-03 — GitHub cron 제거 (외부 트리거 전환 준비)
+
+- 배경(사용자 승인): GitHub `schedule` 실행이 6~15시간 지연되어 정시 발행이 불가능. 실행 트리거를 Cloudflare Worker(`workflow_dispatch`)로 이전하기로 결정. 먼저 GitHub cron을 제거해 지연 실행·중복 실행 가능성을 차단.
+- 수정1(`.github/workflows/daily-short-ko.yml`): `schedule` 블록(기존 `27 16 * * *`) 제거. `workflow_dispatch`와 입력값은 그대로 유지 → 수동 실행 영향 없음.
+- 수정2(`.github/workflows/performance-monthly.yml`): `schedule` 블록(기존 `0 20 * * 5`) 제거. `workflow_dispatch` 유지.
+- 전체 3개 저장소 계획/진행 상태: `PLAN_SCHEDULER.md` 참고.
+- 검증: 두 워크플로 YAML 파싱 통과(`schedule` 키 없음, `workflow_dispatch` 유지), 외부 API 호출 없음.
+- 후속: 입력 주입 수정(1단계) → Cloudflare Worker 구성 → `ping` 테스트.
+
+---
+
 ## 2026-12-02 — Gemini 신 SDK(google-genai) 전환 (thinking_level 실제 적용)
 
 - 배경(사용자 요청·실행 로그): 구 SDK `google-generativeai`가 `thinking_config`를 지원하지 않아 `thinking_unsupported`로 simple 모드(설정 없음)에 폴백 → Gemini 4 기본값 high로 동작. 이 때문에 180초 `504 Deadline Exceeded`·`gemini-3.8-flash` 429 quota·JSON 파싱 실패가 반복되고 900초 예산이 소진됨.
