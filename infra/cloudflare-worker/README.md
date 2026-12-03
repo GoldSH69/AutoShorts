@@ -12,15 +12,26 @@ Cloudflare Cron (UTC)
 
 ## 1. 스케줄
 
-| 순서 | 저장소 | 워크플로 | 시작(KST) | UTC cron |
+| 저장소 | 워크플로 | 시작(KST) | UTC cron | 상태 |
 |---|---|---|---|---|
-| 1 | `GoldSH69/AutoShorts` | `daily-short-ko.yml` | 09:00 | `0 0 * * *` |
-| 2 | `GoldSH69/IR-Auto` | `daily-short-ko.yml` | 09:30 | `30 0 * * *` |
-| 3 | `GoldSH69/AShorts` | `daily-short-en.yml` | 10:00 | `0 1 * * *` |
-| 4 | `GoldSH69/AutoShorts` | `performance-monthly.yml` | 토 11:00 | `0 2 * * 6` |
+| `GoldSH69/AutoShorts` | `daily-short-ko.yml` | 매일 09:00 | `0 0 * * *` | 활성 |
+| `GoldSH69/IR-Auto` | `daily-short-ko.yml` | 매일 09:30 | `30 0 * * *` | 활성 |
+| `GoldSH69/AutoShorts` | `performance-monthly.yml` | 토 11:00 | `0 2 * * SAT` | 활성 |
+| `GoldSH69/AShorts` | `daily-short-en.yml` | (10:00) | — | **중지** (2026-12-03, 조회수 저조) |
 
-- Cloudflare 무료 플랜 크론 트리거는 계정당 5개이며, 현재 **4개 사용**합니다.
+- Cloudflare 무료 플랜 크론 트리거는 계정당 5개이며, 현재 **3개 사용**합니다.
 - Cloudflare 크론은 **UTC** 기준입니다. 위 표의 UTC 값은 `wrangler.toml`에 그대로 등록되어 있습니다.
+- AShorts는 크론만 제거했고 워크플로는 유지합니다. 필요할 때 `/run?target=ashorts` 또는 GitHub에서 수동 실행할 수 있습니다.
+
+### ⚠️ Cloudflare 요일 표기 주의
+
+Cloudflare 크론은 **`1`=일요일 … `7`=토요일**입니다. 일반 크론(`0`=일요일 … `6`=토요일)과 다릅니다.
+혼동을 막기 위해 요일은 **`SAT`, `MON` 같은 3글자 표기**를 사용합니다.
+
+| 의도 | 일반 크론 | Cloudflare |
+|---|---|---|
+| 토요일 | `6` | **`7` 또는 `SAT`** (← `6`은 금요일!) |
+| 금요일 | `5` | `6` 또는 `FRI` |
 
 ## 2. 준비물
 
@@ -47,7 +58,11 @@ npx wrangler deploy
 ```
 
 배포 후 Cloudflare 대시보드 → Workers & Pages → `autoshorts-scheduler` → **Settings → Triggers**에서
-크론 4개가 등록됐는지 확인합니다. (`wrangler deploy`가 `[triggers]`를 자동 반영)
+크론 3개가 등록됐는지 확인합니다. (`wrangler deploy`가 `[triggers]`를 자동 반영)
+
+> 대시보드 목록은 **UTC**로 표시됩니다. 예: `At 12:00 AM` = 00:00 UTC = **09:00 KST**.
+> Cloudflare 크론에는 설명(라벨) 필드가 없으므로, 어떤 크론이 어떤 작업인지는
+> `/health` 응답(`label`, `kst`, `scheduled`)이나 아래 표로 확인하세요.
 
 ## 4. 검증 (외부 API 호출 0회)
 
@@ -56,7 +71,7 @@ npx wrangler deploy
 > (`ping` 잡 추가는 `PLAN_SCHEDULER.md` 3단계)
 
 ```bash
-# 1) 설정 상태 (시크릿 값은 노출되지 않음)
+# 1) 설정 상태 + 크론↔대상 매핑 (시크릿 값은 노출되지 않음)
 curl https://<worker>.workers.dev/health
 
 # 2) ping 테스트 — 본 작업 job은 skipped 되어야 함
@@ -65,9 +80,10 @@ curl -H "x-test-token: <TEST_TOKEN>" \
 curl -H "x-test-token: <TEST_TOKEN>" \
   "https://<worker>.workers.dev/test?target=ir-auto"
 curl -H "x-test-token: <TEST_TOKEN>" \
-  "https://<worker>.workers.dev/test?target=ashorts"
-curl -H "x-test-token: <TEST_TOKEN>" \
   "https://<worker>.workers.dev/test?target=performance"
+# AShorts는 자동 중지(수동 전용) — 필요할 때만 확인
+# curl -H "x-test-token: <TEST_TOKEN>" \
+#   "https://<worker>.workers.dev/test?target=ashorts"
 ```
 
 확인 항목:

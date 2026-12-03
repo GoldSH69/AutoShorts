@@ -24,15 +24,16 @@ GitHub Actions `schedule`의 6~15시간 지연을 제거하고, Cloudflare Worke
 
 ## 3. 최종 스케줄 (KST)
 
-| 순서 | 저장소 | 워크플로 | 시작(KST) | UTC cron |
+| 저장소 | 워크플로 | 시작(KST) | UTC cron | 상태 |
 |---|---|---|---|---|
-| 1 | AutoShorts | `daily-short-ko.yml` | 09:00 | `0 0 * * *` |
-| 2 | IR-Auto | `daily-short-ko.yml` | 09:30 | `30 0 * * *` |
-| 3 | AShorts | `daily-short-en.yml` | 10:00 | `0 1 * * *` |
-| 4 | AutoShorts | `performance-monthly.yml` | 토 11:00 | `0 2 * * 6` |
+| AutoShorts | `daily-short-ko.yml` | 매일 09:00 | `0 0 * * *` | 활성 |
+| IR-Auto | `daily-short-ko.yml` | 매일 09:30 | `30 0 * * *` | 활성 |
+| AutoShorts | `performance-monthly.yml` | 토 11:00 | `0 2 * * SAT` | 활성 |
+| AShorts | `daily-short-en.yml` | (10:00) | — | **중지** (2026-12-03) |
 
-- 무료 크론 5개 중 4개 사용.
-- AShorts는 10:00 실행이라 기존과 게시 날짜가 동일(07:00·07:30은 지난 시각, 23:00은 아직 안 지난 시각).
+- 무료 크론 5개 중 **3개 사용** (AShorts 중지로 1개 회수).
+- **Cloudflare 요일 표기 주의**: `1`=일요일 … `7`=토요일. 일반 크론의 `6`(토요일)은 Cloudflare에서 **금요일**이다. 그래서 통계는 `SAT` 표기를 쓴다.
+- AShorts 중지 사유: 조회수 저조. 크론만 제거하고 워크플로/수동 실행은 유지한다.
 
 ## 4. 전체 계획 및 완료 상태
 
@@ -61,24 +62,32 @@ GitHub Actions `schedule`의 6~15시간 지연을 제거하고, Cloudflare Worke
 - [x] AShorts `resend-video.yml`
 
 ### 2단계 — Cloudflare Worker
-- [x] `infra/cloudflare-worker/src/index.js` (cron 4개 매핑, 재시도 3회, `/health`·`/test`·`/run`)
-- [x] `infra/cloudflare-worker/wrangler.toml` (크론 4개 정의)
-- [x] `infra/cloudflare-worker/README.md` (배포·시크릿·검증·롤백 절차)
-- [x] 오프라인 단위 테스트 13개 통과 (fetch 스텁, 외부 API 호출 0회)
+- [x] `infra/cloudflare-worker/src/index.js` (cron 매핑, 재시도 3회, `/health`·`/test`·`/run`)
+- [x] `infra/cloudflare-worker/wrangler.toml` (크론 3개 정의, AShorts 주석 처리, 통계 `SAT`)
+- [x] `infra/cloudflare-worker/README.md` (배포·시크릿·검증·롤백, Cloudflare 요일 표기 주의)
+- [x] 오프라인 단위 테스트 15개 통과 (fetch 스텁, 외부 API 호출 0회)
 - [x] `wrangler secret put GITHUB_PAT` — 무기한, 3개 저장소, Actions: Read and write (2026-12-03 사용자 등록)
 - [x] `wrangler secret put TEST_TOKEN` — `/test`·`/run` 인증용 (2026-12-03 사용자 등록)
-- [x] `wrangler deploy` — Worker `autoshorts-scheduler` 배포 완료, 크론 4개 등록 (2026-12-03 사용자 실행)
+- [x] `wrangler deploy` — Worker `autoshorts-scheduler` 배포 완료 (2026-12-03 사용자 실행)
+- [ ] **(사용자 실행)** 크론 정리 재배포 — AShorts 제거 + 통계 `SAT` 반영 (`npx wrangler deploy`)
 
 ### 3단계 — 테스트 (외부 API 0회)
 - [x] 4개 워크플로에 `ping` 입력/잡 추가 (AutoShorts daily, IR-Auto daily, AShorts daily, performance-monthly)
 - [x] `/test?target=autoshorts` → `ok: true`, `status: 204`, `attempts: 1` (2026-12-03)
-- [ ] `/test?target=ir-auto`·`ashorts`·`performance` — 미실시, 첫 자동 실행 결과로 확인 예정
+- [ ] `/test?target=ir-auto`·`performance` — 미실시, 첫 자동 실행 결과로 확인 예정 (AShorts는 자동 중지)
 - [ ] Actions 실행 기록 + ping 잡 성공 + 본 작업 skipped 화면 확인 (사용자)
 
 ### 4단계 — 문서/푸시
 - [x] AutoShorts `WORK_LOG.md` + 이 문서
 - [x] IR-Auto `p-book/project_261203.md`
 - [x] AShorts `WORK_LOG.md`
+
+### 5단계 — AShorts 자동 실행 중지 (2026-12-03)
+- [x] `wrangler.toml`에서 `0 1 * * *` 주석 처리 (재배포 시 부활 방지)
+- [x] 통계 크론 `0 2 * * 6` → `0 2 * * SAT` 수정 (Cloudflare는 6=금요일)
+- [x] `index.js`에 수동 전용 대상(`ashorts`) 분리 + 구표기(`6`/`7`) 별칭 허용
+- [x] `/health`에 `label`·`kst`·`scheduled` 필드 추가 (대시보드에 설명이 없어서 대체)
+- [x] AShorts 워크플로는 유지 → 수동 실행(`/run?target=ashorts`) 가능
 
 ## 5. 저장소별 작업 기록 위치
 
@@ -100,10 +109,13 @@ GitHub Actions `schedule`의 6~15시간 지연을 제거하고, Cloudflare Worke
 |---|---|
 | Worker 이름 | `autoshorts-scheduler` |
 | 배포 위치 | Cloudflare 계정 (Free 플랜) |
-| 크론 트리거 | 4개 / 무료 한도 5개 |
+| 크론 트리거 | 3개 / 무료 한도 5개 (초기 4개 → AShorts 중지) |
 | 시크릿 | `GITHUB_PAT`, `TEST_TOKEN` 등록 완료 |
 | 검증 | `/test?target=autoshorts` → `ok: true`, `status: 204` |
+| 요일 표기 | 통계는 `0 2 * * SAT` (Cloudflare는 1=일 … 7=토) |
 
 - Worker 주소(`https://autoshorts-scheduler.<서브도메인>.workers.dev`)는 대시보드 **Workers & Pages → autoshorts-scheduler → Domains & Routes**에서 확인.
-- 첫 자동 실행: 2026-12-04 09:00 KST (AutoShorts) → 09:30 IR-Auto → 10:00 AShorts.
+- 대시보드 크론 목록은 **UTC** 표시다. `At 12:00 AM` = 09:00 KST.
+- 크론 변경은 전파에 최대 15분 걸릴 수 있다.
+- 첫 자동 실행: 2026-12-04 09:00 KST (AutoShorts) → 09:30 IR-Auto. 통계는 **토요일** 11:00 KST.
 - 참고: 무료 한도는 **크론 5개/계정**, **Worker 100개/계정**이다. Worker 개수 때문에 기존 Worker를 삭제할 필요는 없다.

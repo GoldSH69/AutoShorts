@@ -16,6 +16,8 @@
  * 주의
  *  - `/test`는 각 워크플로에 `ping` 입력과 `ping` 잡이 추가된 뒤에만 안전하다.
  *    (ping 입력이 없으면 GitHub이 422를 반환하거나, 실제 작업이 실행될 수 있다.)
+ *  - Cloudflare 크론은 요일이 1=일요일 … 7=토요일이다. (일반 크론의 6=토요일과 다름)
+ *    혼동 방지를 위해 요일은 SAT/MON 같은 3글자 표기를 쓴다.
  */
 
 const GITHUB_API = "https://api.github.com";
@@ -27,35 +29,59 @@ const TARGETS = {
   // 09:00 KST — AutoShorts 일일 (한국어)
   "0 0 * * *": {
     key: "autoshorts",
-    label: "AutoShorts 일일",
+    label: "AutoShorts 일일 (한국어)",
+    kst: "매일 09:00",
     repo: "GoldSH69/AutoShorts",
     workflow: "daily-short-ko.yml",
+    scheduled: true,
   },
   // 09:30 KST — IR-Auto 일일 (한국어)
   "30 0 * * *": {
     key: "ir-auto",
-    label: "IR-Auto 일일",
+    label: "IR-Auto 일일 (한국어)",
+    kst: "매일 09:30",
     repo: "GoldSH69/IR-Auto",
     workflow: "daily-short-ko.yml",
-  },
-  // 10:00 KST — AShorts 일일 (영어)
-  "0 1 * * *": {
-    key: "ashorts",
-    label: "AShorts 일일",
-    repo: "GoldSH69/AShorts",
-    workflow: "daily-short-en.yml",
+    scheduled: true,
   },
   // 토 11:00 KST — AutoShorts 월간 성과(통계)
-  "0 2 * * 6": {
+  "0 2 * * SAT": {
     key: "performance",
-    label: "AutoShorts 월간 성과",
+    label: "AutoShorts 월간 성과(통계)",
+    kst: "토요일 11:00",
     repo: "GoldSH69/AutoShorts",
     workflow: "performance-monthly.yml",
+    scheduled: true,
   },
 };
 
+/** 자동 크론이 없고 수동(/run, /test)으로만 실행하는 대상 */
+const MANUAL_TARGETS = {
+  ashorts: {
+    key: "ashorts",
+    label: "AShorts 일일 (영어) — 자동 중지, 수동 전용",
+    kst: "매일 10:00 (중지됨)",
+    repo: "GoldSH69/AShorts",
+    workflow: "daily-short-en.yml",
+    scheduled: false,
+  },
+};
+
+/** 표준 크론 표기(6=토)를 쓰던 구버전 표기 호환용 */
+const CRON_ALIASES = {
+  "0 2 * * 6": "0 2 * * SAT",
+  "0 2 * * 7": "0 2 * * SAT",
+};
+
+function resolveCron(cron) {
+  return CRON_ALIASES[cron] ?? cron;
+}
+
 const TARGETS_BY_KEY = Object.fromEntries(
-  Object.entries(TARGETS).map(([cron, target]) => [target.key, { cron, ...target }])
+  [
+    ...Object.entries(TARGETS).map(([cron, target]) => [target.key, { cron, ...target }]),
+    ...Object.entries(MANUAL_TARGETS).map(([key, target]) => [key, { cron: null, ...target }]),
+  ]
 );
 
 function log(level, message, extra = {}) {
@@ -158,13 +184,26 @@ async function handleFetch(request, env) {
         GITHUB_PAT: Boolean(env.GITHUB_PAT),
         TEST_TOKEN: Boolean(env.TEST_TOKEN),
       },
-      targets: Object.entries(TARGETS).map(([cron, target]) => ({
-        key: target.key,
-        label: target.label,
-        repo: target.repo,
-        workflow: target.workflow,
-        cron,
-      })),
+      targets: [
+        ...Object.entries(TARGETS).map(([cron, target]) => ({
+          key: target.key,
+          label: target.label,
+          kst: target.kst,
+          scheduled: true,
+          cron,
+          repo: target.repo,
+          workflow: target.workflow,
+        })),
+        ...Object.values(MANUAL_TARGETS).map((target) => ({
+          key: target.key,
+          label: target.label,
+          kst: target.kst,
+          scheduled: false,
+          cron: null,
+          repo: target.repo,
+          workflow: target.workflow,
+        })),
+      ],
     });
   }
 
@@ -223,13 +262,19 @@ async function handleFetch(request, env) {
 
 export default {
   async scheduled(event, env) {
-    const target = TARGETS[event.cron];
+    const cron = resolveCron(event.cron);
+    const target = TARGETS[cron];
     if (!target) {
       log("error", "알 수 없는 cron 트리거", { cron: event.cron });
       return;
     }
 
-    log("info", "cron 시작", { cron: event.cron, target: target.key, label: target.label });
+    log("info", "cron 시작", {
+      cron: event.cron,
+      target: target.key,
+      label: target.label,
+      kst: target.kst,
+    });
     const result = await runDispatch(env, target, {});
     log(result.ok ? "info" : "error", "cron dispatch 결과", {
       target: target.key,

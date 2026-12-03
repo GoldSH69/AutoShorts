@@ -184,6 +184,9 @@
 ### 58. `ping` 잡 추가 — 무API 연결 테스트 (2026-12-03)
 * **내용**: `daily-short-ko.yml`·`performance-monthly.yml`에 `ping`(기본 false) 입력과 `ping` 잡 추가, 본 작업 잡에 `if: ${{ !inputs.ping }}` 적용. `ping=true`면 본 작업을 job 단위로 skip하여 Gemini/Pexels/YouTube 호출 0회로 Worker dispatch를 검증할 수 있음. 기본값(false)에서는 기존 동작과 동일.
 
+### 59. AShorts 자동 실행 중지 + 통계 크론 요일 수정 (2026-12-03)
+* **내용**: AShorts 조회수 저조로 자동 크론(`0 1 * * *`) 제거(워크플로는 유지, 수동 전용). Cloudflare 요일 표기(1=일 … 7=토) 차이로 통계가 금요일에 돌던 문제를 `0 2 * * SAT`로 수정. `index.js`에 구표기(`6`/`7`) 별칭과 수동 전용 대상 분리, `/health`에 `label`·`kst`·`scheduled` 추가. 단위 테스트 15개 통과.
+
 ---
 
 ## 🟨 향후 개선 아이디어 (Future Ideas)

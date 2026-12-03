@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-12-03 — AShorts 자동 실행 중지 + 통계 크론 요일 수정
+
+- 배경1: AShorts(영어) 조회수가 저조해 자동 실행을 중지하기로 결정(사용자). 크론만 제거하고 워크플로·수동 실행은 유지.
+- 배경2: Cloudflare 크론은 요일이 `1`=일요일 … `7`=토요일로, 일반 크론(`6`=토요일)과 다르다. 대시보드에 "02:00 AM on Friday"로 표시되어 통계가 **금요일**에 도는 것을 발견 → `SAT` 표기로 수정.
+- 수정1(`infra/cloudflare-worker/wrangler.toml`): AShorts 크론 `0 1 * * *` 주석 처리, 통계 크론 `0 2 * * 6` → `0 2 * * SAT`, 요일 표기 주의 주석 추가. 활성 크론 3개.
+- 수정2(`infra/cloudflare-worker/src/index.js`): 통계 cron 키를 `SAT`로 변경, 구표기 `0 2 * * 6`·`0 2 * * 7` 별칭 허용. AShorts를 `MANUAL_TARGETS`로 분리(자동 중지·수동 전용). `/health`에 `label`·`kst`·`scheduled`를 추가해 크론↔대상 설명을 제공(Cloudflare 대시보드에는 설명 필드가 없음).
+- 문서: `infra/cloudflare-worker/README.md` 스케줄 표/요일 주의/검증 절차 갱신, `PLAN_SCHEDULER.md` 3·5·7장 갱신.
+- 검증(외부 API 호출 0회): `node --check`, TOML 파싱(크론 3개), fetch 스텁 단위 테스트 15개 통과(요일 별칭·AShorts 크론 미실행·수동 대상 포함).
+- 후속(사용자): `npx wrangler deploy` 1회 → 크론 3개 반영(전파 최대 15분).
+
+---
+
 ## 2026-12-03 — Cloudflare Worker 배포 및 1차 검증 완료
 
 - 배포: Worker `autoshorts-scheduler` (Free 플랜). 크론 4개 등록.
