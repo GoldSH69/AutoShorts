@@ -44,13 +44,18 @@ GitHub Actions `schedule`의 6~15시간 지연을 제거하고, Cloudflare Worke
 
 ### 1단계 — 입력 주입 수정 (보안)
 `${{ github.event.inputs.* }}`를 `run:` 셸에 직접 넣지 않고 `env:`를 거치도록 변경한다.
+입력이 없는 워크플로는 수정 대상이 없으며, 무API 테스트(`ping`)는 3단계에서 추가한다.
 
-- [ ] AutoShorts `daily-short-ko.yml`
-- [ ] AutoShorts `manual-trigger.yml`
+- [x] AutoShorts `daily-short-ko.yml`
+- [x] AutoShorts `manual-trigger.yml`
+- [x] AutoShorts `resend-video.yml` (`run_id` 숫자 검증, `workflow` 화이트리스트)
+- [x] AutoShorts `performance-monthly.yml` — **입력 없음(N/A)**, `ping`은 3단계
 - [ ] IR-Auto `daily-short-ko.yml`
 - [ ] IR-Auto `manual-trigger.yml`
+- [ ] IR-Auto `resend-video.yml` — 파일 없음(N/A)
 - [ ] AShorts `daily-short-en.yml`
 - [ ] AShorts `manual-trigger.yml`
+- [ ] AShorts `resend-video.yml`
 
 ### 2단계 — Cloudflare Worker
 - [ ] `infra/cloudflare-worker/src/index.js`
@@ -59,7 +64,7 @@ GitHub Actions `schedule`의 6~15시간 지연을 제거하고, Cloudflare Worke
 - [ ] `GITHUB_PAT` Secret 등록 (무기한, 3개 저장소, Actions: Read and write)
 
 ### 3단계 — 테스트 (외부 API 0회)
-- [ ] 4개 워크플로에 `ping` 입력/잡 추가
+- [ ] 4개 워크플로에 `ping` 입력/잡 추가 (AutoShorts daily, IR-Auto daily, AShorts daily, performance-monthly)
 - [ ] Worker 테스트 엔드포인트로 4개 dispatch 확인
 - [ ] Actions 실행 기록 + ping 잡 성공 + 본 작업 skipped 확인
 

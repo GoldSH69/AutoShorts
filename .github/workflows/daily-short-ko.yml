@@ -94,33 +94,47 @@ jobs:
 
       - name: 🧠 Generate Short Video
         id: generate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_CATEGORY: ${{ github.event.inputs.category_override }}
+          INPUT_WEEKDAY: ${{ github.event.inputs.weekday_override }}
+          INPUT_SKIP_UPLOAD: ${{ github.event.inputs.skip_upload }}
+          INPUT_DEBUG: ${{ github.event.inputs.debug }}
         run: |
           cd scripts
-          
+
           ARGS="--language ko"
           ARGS="$ARGS --config ../config/config.yml"
-          
+
           # 예약(schedule) 실행은 오늘(KST) 생성 기록이 있으면 건너뜀
-          if [ "${{ github.event_name }}" = "schedule" ]; then
+          if [ "$EVENT_NAME" = "schedule" ]; then
             ARGS="$ARGS --skip-if-done-today"
           fi
-          
-          CATEGORY="${{ github.event.inputs.category_override || 'auto' }}"
+
+          CATEGORY="${INPUT_CATEGORY:-auto}"
+          case "$CATEGORY" in
+            auto|money|success|brain|dark|hack|love|relationship) ;;
+            *) echo "❌ 허용되지 않은 카테고리: $CATEGORY"; exit 1 ;;
+          esac
           ARGS="$ARGS --category $CATEGORY"
-          
-          WEEKDAY="${{ github.event.inputs.weekday_override }}"
+
+          WEEKDAY="$INPUT_WEEKDAY"
           if [ -n "$WEEKDAY" ]; then
+            case "$WEEKDAY" in
+              0|1|2|3|4|5|6) ;;
+              *) echo "❌ 허용되지 않은 요일: $WEEKDAY (0~6)"; exit 1 ;;
+            esac
             ARGS="$ARGS --weekday $WEEKDAY"
           fi
-          
-          if [ "${{ github.event.inputs.skip_upload }}" = "true" ]; then
+
+          if [ "$INPUT_SKIP_UPLOAD" = "true" ]; then
             ARGS="$ARGS --skip-upload"
           fi
-          
-          if [ "${{ github.event.inputs.debug }}" = "true" ]; then
+
+          if [ "$INPUT_DEBUG" = "true" ]; then
             ARGS="$ARGS --debug"
           fi
-          
+
           echo "🚀 실행: python main.py $ARGS"
           python main.py $ARGS
 

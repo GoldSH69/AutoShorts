@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-12-03 — 1단계: 워크플로 입력 주입 수정 (AutoShorts)
+
+- 배경: `${{ github.event.inputs.* }}`를 `run:` 셸에 직접 넣어, PAT/쓰기 권한자가 입력값으로 임의 명령을 실행하고 러너 시크릿(유튜브 토큰 등)을 탈취할 수 있는 경로가 있었음. Cloudflare Worker에 무기한 PAT을 맡기기 전에 차단.
+- 수정1(`.github/workflows/daily-short-ko.yml`): 입력값을 `env:`(INPUT_*)로 전달하고 셸 변수로 사용. 카테고리 화이트리스트, 요일 0~6 검증 추가. `event_name`도 env로 이동.
+- 수정2(`.github/workflows/manual-trigger.yml`): 언어(ko|en)·카테고리 화이트리스트 검증, 입력값 env 경유.
+- 수정3(`.github/workflows/resend-video.yml`): `run_id`는 숫자만, `workflow`는 `daily-short-ko.yml|manual-trigger.yml`만 허용.
+- 성과 워크플로(`performance-monthly.yml`): `workflow_dispatch` 입력값이 없어 주입 수정 대상 없음. 무API 테스트용 `ping` 잡은 3단계에서 추가 예정.
+- 검증: YAML 파싱 3개 통과, `run:` 셸 구문 검사(17개 스텝) 통과, `github.event.inputs`는 `env:`/`if:`에만 남음. 외부 API 호출 없음.
+- 후속: IR-Auto → AShorts 동일 적용.
+
+---
+
 ## 2026-12-03 — GitHub cron 제거 (외부 트리거 전환 준비)
 
 - 배경(사용자 승인): GitHub `schedule` 실행이 6~15시간 지연되어 정시 발행이 불가능. 실행 트리거를 Cloudflare Worker(`workflow_dispatch`)로 이전하기로 결정. 먼저 GitHub cron을 제거해 지연 실행·중복 실행 가능성을 차단.

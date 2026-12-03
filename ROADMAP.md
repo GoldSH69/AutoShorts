@@ -175,6 +175,9 @@
 ### 55. 정시 실행 전환 — GitHub cron 제거 (2026-12-03)
 * **내용**: GitHub `schedule`이 6~15시간 지연되어 정시 발행 불가. 3개 저장소의 GitHub cron을 제거하고 Cloudflare Worker(`workflow_dispatch`) 트리거로 이전. 전체 계획/상태는 `PLAN_SCHEDULER.md` 참고. 수동 실행(`workflow_dispatch`)과 입력값은 그대로 유지.
 
+### 56. 워크플로 입력 주입 수정 (2026-12-03)
+* **내용**: `${{ github.event.inputs.* }}`를 `run:`에 직접 넣던 경로를 `env:` 경유로 변경. AutoShorts `daily-short-ko.yml`·`manual-trigger.yml`에 카테고리/언어/요일 화이트리스트 검증 추가, `resend-video.yml`에 `run_id` 숫자·`workflow` 화이트리스트 검증 추가. `performance-monthly.yml`은 `workflow_dispatch` 입력이 없어 대상 없음(무API `ping` 테스트는 3단계에서 추가). IR-Auto/AShorts는 후속.
+
 ---
 
 ## 🟨 향후 개선 아이디어 (Future Ideas)

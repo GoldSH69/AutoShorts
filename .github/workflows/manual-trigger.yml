@@ -94,32 +94,51 @@ jobs:
         run: mkdir -p output history
 
       - name: 🧪 Generate Short
+        env:
+          INPUT_LANGUAGE: ${{ github.event.inputs.language }}
+          INPUT_CATEGORY: ${{ github.event.inputs.category }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+          INPUT_SAVE_HISTORY: ${{ github.event.inputs.save_history }}
+          INPUT_SCHEDULE: ${{ github.event.inputs.schedule }}
+          INPUT_DEBUG: ${{ github.event.inputs.debug }}
         run: |
           cd scripts
-          
-          ARGS="--language ${{ github.event.inputs.language }}"
+
+          LANGUAGE="${INPUT_LANGUAGE:-ko}"
+          case "$LANGUAGE" in
+            ko|en) ;;
+            *) echo "❌ 허용되지 않은 언어: $LANGUAGE"; exit 1 ;;
+          esac
+
+          CATEGORY="${INPUT_CATEGORY:-dark}"
+          case "$CATEGORY" in
+            auto|money|success|brain|dark|hack|love|relationship) ;;
+            *) echo "❌ 허용되지 않은 카테고리: $CATEGORY"; exit 1 ;;
+          esac
+
+          ARGS="--language $LANGUAGE"
           ARGS="$ARGS --config ../config/config.yml"
-          ARGS="$ARGS --category ${{ github.event.inputs.category }}"
-          
-          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+          ARGS="$ARGS --category $CATEGORY"
+
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
             ARGS="$ARGS --skip-upload"
           fi
-          
+
           # 🆕 히스토리 저장 여부
-          if [ "${{ github.event.inputs.save_history }}" != "true" ]; then
+          if [ "$INPUT_SAVE_HISTORY" != "true" ]; then
             ARGS="$ARGS --no-history"
           fi
-          
-          if [ "${{ github.event.inputs.schedule }}" = "true" ]; then
+
+          if [ "$INPUT_SCHEDULE" = "true" ]; then
             ARGS="$ARGS --schedule"
           else
             ARGS="$ARGS --no-schedule"
           fi
-          
-          if [ "${{ github.event.inputs.debug }}" = "true" ]; then
+
+          if [ "$INPUT_DEBUG" = "true" ]; then
             ARGS="$ARGS --debug"
           fi
-          
+
           echo "🧪 python main.py $ARGS"
           python main.py $ARGS
 
