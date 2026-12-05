@@ -21,7 +21,7 @@ from utils import logger, ensure_dir, get_project_root
 
 # xfade 전환 효과 목록 (검열 회피 + 동적 편집 패턴 다변화)
 XFADE_TRANSITIONS = [
-    'fade', 'fadeblack', 'fadewhite',
+    'fade', 'fadewhite',
     'wipeleft', 'wiperight', 'slideup', 'slidedown',
     'circleopen', 'circleclose',
     'radial', 'smoothleft', 'smoothright', 'smoothup', 'smoothdown',
@@ -42,7 +42,7 @@ class VideoComposer:
         self.width = self.video_config.get('width', 1080)
         self.height = self.video_config.get('height', 1920)
         self.fps = self.video_config.get('fps', 30)
-        self.bg_opacity = self.video_config.get('background_opacity', 0.4)
+        self.bg_opacity = self.video_config.get('background_opacity', 0.28)
         self.fade_duration = self.video_config.get('fade_duration', 0.5)
         # 나레이션 종료 후 여유 구간(초). 자막 요약 카드가 이 구간까지 노출된다.
         self.tail_duration = self.video_config.get('tail_duration', 1.5)
@@ -65,15 +65,15 @@ class VideoComposer:
     def _get_vignette_filter(self):
         """미세 비네트 필터 문자열 (화면 테두리 미세 음영, 정적)"""
         # 그레인 노이즈 제거: v6.6의 noise 필터가 파일 크기를 130MB까지 폭증시켜 제거
-        return f"vignette=angle=PI/5:mode=forward:aspect={self.width}/{self.height}:dither=no"
+        return f"vignette=angle=PI/7:mode=forward:aspect={self.width}/{self.height}:dither=no"
     
     def _get_random_effects_filter(self, duration):
         """임의의 색감 보정 및 Ken Burns(랜덤 줌인/줌아웃) 필터 문자열 생성"""
         import random
         
-        # 1. 색감 보정 (eq 필터 - 검열 회피용 미세 조절)
-        b = random.uniform(-0.02, 0.02)  # 밝기 미세 조정 (-0.02 ~ 0.02)
-        c = random.uniform(0.98, 1.02)   # 대비 미세 조정 (0.98 ~ 1.02)
+        # 1. 색감 보정 (eq 필터 - 어두운 원본을 살짝 끌어올림)
+        b = random.uniform(0.0, 0.04)    # 밝기 미세 상향 (0.0 ~ 0.04)
+        c = random.uniform(1.0, 1.03)    # 대비 미세 조정 (1.0 ~ 1.03)
         s = random.uniform(0.97, 1.08)   # 채도 미세 조정 (0.97 ~ 1.08)
         color_filter = f"eq=brightness={b:.3f}:contrast={c:.3f}:saturation={s:.3f}"
         

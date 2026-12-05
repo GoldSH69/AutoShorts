@@ -43,6 +43,23 @@ SCRIPT_MAX_CHARS = 320
 TITLE_BODY_MAX_CHARS = 30
 TITLE_MAX_CHARS = 45
 
+# ─── 중간 재후킹 문구 로테이션 (고정 표현 반복 방지) ───
+# 기존에는 프롬프트가 "하지만 진짜 ~은 따로 있습니다"를 고정 예시로 강제해
+# 거의 모든 영상에 같은 문구가 나왔다. 요일+주제번호로 결정적으로 돌려쓴다.
+REHOOK_VARIANTS = (
+    "하지만 여기서 반전이 하나 있습니다.",
+    "그런데 정작 중요한 건 다른 데 있습니다.",
+    "문제는 그다음 순간에 터집니다.",
+    "이때 대부분이 놓치는 지점이 있습니다.",
+    "잠깐, 여기서 방향이 완전히 달라집니다.",
+    "진짜 이유는 조금 더 안쪽에 숨어 있습니다.",
+    "그런데 이 공식이 깨지는 순간이 있습니다.",
+    "여기서 한 가지가 더 걸립니다.",
+)
+
+# 반복 사용 금지 문구 (모델이 습관적으로 되돌아가는 표현)
+OVERUSED_REHOOK_PATTERNS = ("따로 있습니다", "따로 있")
+
 # ─── 카테고리별 소재 목록 삭제됨 (config/topics.json 참조) ───
 
 # thinking 모델 판별 (2.5 계열: thinking_budget)
@@ -373,6 +390,18 @@ SNS 캡션 규칙:
 
         return selected_no, selected_topic, selected_hook
 
+    def _select_rehook(self, no=None, weekday=None):
+        """중간 재후킹 문구를 요일+주제번호로 결정적으로 선택한다.
+
+        같은 날짜/번호면 항상 같은 문구가 나오고, 연속 영상끼리는
+        요일이 바뀌므로 다른 문구가 선택된다(8개 순환).
+        """
+        try:
+            idx = (int(weekday) if weekday is not None else 0) + int(no or 0)
+        except (TypeError, ValueError):
+            idx = 0
+        return REHOOK_VARIANTS[idx % len(REHOOK_VARIANTS)]
+
     def _format_instruction(self, no=None, weekday=None):
         """U23 C-2 수정: 요일 기반 포맷 지시문 (해결형/자기진단형/이분법형 순환).
 
@@ -398,14 +427,13 @@ SNS 캡션 규칙:
                 slot = 0
         if slot == 1:
             return ("자기진단형: 본문에 정확히 3가지 체크 항목을 제시하고, 시청자가 해당 개수를 "
-                    "세며 끝까지 보게 하세요. 4개 이상으로 늘리지 마세요. CTA는 '당신은 몇 개 해당되나요? 개수를 "
-                    "댓글로 남겨주세요' 형식의 2단(선택+이유 한 줄)으로.")
+                    "세며 끝까지 보게 하세요. 4개 이상으로 늘리지 마세요. 마무리는 저장/공유 또는 "
+                    "루프형 1문장을 우선하고, 댓글 유도는 선택입니다.")
         if slot == 2:
             return ("이분법 논쟁형: A형 vs B형 양자택일 구도로만 서술하세요. "
                     "첫째/둘째/셋째, 1.2.3., N가지식 3개 이상 나열은 절대 금지입니다. "
-                    "3번째 유형·3번째 경우를 만들지 마세요. 댓글에서 편이 "
-                    "갈리게 하세요. CTA는 '당신은 A형인가요, B형인가요? 그렇게 생각한 "
-                    "이유도 한 줄로 남겨주세요' 형식의 2단으로.")
+                    "3번째 유형·3번째 경우를 만들지 마세요. 마무리는 A/B 구도를 되받는 "
+                    "루프형 또는 저장/공유 1문장을 우선하고, 댓글 유도는 선택입니다.")
         return ("해결형: 프롬프트의 4단계 구조대로 문제→원리→해결 서사로 작성하세요. "
                 "첫째/둘째/셋째, 1.2.3., N가지식 3개 이상 나열은 절대 금지입니다. "
                 "One-Action Rule(단 1가지 즉각 실천)만 제시하고, 2번째·3번째 팁을 추가하지 마세요.")
@@ -836,17 +864,18 @@ SNS 캡션 규칙:
         prompt = prompt.replace('{max}', str(SCRIPT_MAX_CHARS))
         # U23 C-2: 요일 기반 포맷 로테이션 (해결/진단/이분법 순환)
         prompt = prompt.replace('{video_format}', self._format_instruction(selected_no, weekday))
+        # 중간 재후킹 문구: 고정 표현 대신 요일+번호로 로테이션
+        prompt = prompt.replace('{rehook}', self._select_rehook(selected_no, weekday))
         
-        # 댓글/저장/참여 유도 CTA 문구를 주제에 맞춰 자연스럽게 생성하도록 프롬프트 지침 주입
+        # 마무리 CTA 지침: 댓글 유도를 필수에서 선택으로 내리고, 저장/공유 또는
+        # 첫 훅을 되받는 루프형 마무리를 우선한다. 댓글 질문은 고정댓글(comment_cta)로 분리.
         # U2 단일원천 규칙: 나레이션 CTA는 full_script 마지막 1문장만. cta 필드는 그 문장의 그대로 복사.
-        # comment_cta는 고정댓글/설명용 질문문으로 분리하며 full_script에 덧붙이지 않는다 (더블CTA 방지).
         comment_instruction = (
-            "\n\n## 추가 규칙 (CTA 자연스러운 생성 필수):\n"
-            "6. full_script의 4단계(마무리)에는 주제 및 해결책의 내용에 자연스럽게 이어지는 시청자 댓글 참여 유도(경험/질문) 또는 저장/공유 멘트(CTA)를 반드시 1문장만 포함하세요. 2문장 연속 CTA(예: 저장 요청+댓글 요청 붙이기)는 금지입니다.\n"
-            "   - 예: '여러분은 어떤 유형인가요? 댓글로 공유해주세요!'\n"
-            "   - 예: '나중에 다시 찾아보려면 지금 저장해두세요!'\n"
-            "   - 예: '주변에 이런 습관이 있는 친구에게 공유해보세요!'\n"
-            "   - 댓글형은 \"선택 질문 + 이유 한 줄 요청\" 2단 구조를 한 호흡으로 담으세요(2문장 연타 금지).\n"
+            "\n\n## 추가 규칙 (마무리 CTA):\n"
+            "6. full_script의 4단계(마무리)는 해결책의 결론과 자연스럽게 이어지는 1문장으로 끝내세요. 2문장 연속 CTA(예: 저장 요청+댓글 요청 붙이기)는 금지입니다.\n"
+            "   - 우선순위: ① 첫 훅을 되받아 처음으로 자연스럽게 이어지는 루프형 마무리 ② 저장/공유 유도. 댓글 유도는 문맥상 자연스러울 때만 선택적으로 넣으세요.\n"
+            "   - ⚠️ 댓글 유도 때문에 영상 끝이 질문으로 끊기거나 루프가 깨지면 넣지 마세요. 시청 완료율·재시청이 댓글보다 중요합니다.\n"
+            "   - 예(루프형): '결국 당신을 지키는 건 이 한 문장입니다.' / 예(저장): '나중에 다시 찾아보려면 지금 저장해두세요.'\n"
             "   - \"cta\" 필드에는 full_script의 마지막 문장을 그대로 복사해서 담아주세요. (독립 생성 금지)\n"
             "   - \"comment_cta\" 필드에는 고정댓글용 2지선다 질문 1문장을 담아주세요. 예: '당신은 참는 쪽? 바로 말하는 쪽?' 이유 설명을 요구하지 마세요(초기 댓글 진입장벽). 이 문장은 full_script에 덧붙이지 마세요.\n"
             "   - hook은 첫 2초 안에 끝나는 15자 이내 1문장으로 쓰고, 인사·배경 설명 없이 인물/행동/인용으로 즉시 시작하세요.\n"
@@ -1057,6 +1086,28 @@ SNS 캡션 규칙:
 
         return False
 
+    @staticmethod
+    def _is_cta_sentence(sentence):
+        """참여 유도 문장인지 판정한다.
+
+        '기억 저장 효율'처럼 정보성으로 쓰인 '저장'을 CTA로 오인해
+        정상 대본을 거부하던 문제를 막기 위해 요청 표현을 함께 본다.
+        """
+        if not sentence:
+            return False
+        if '남겨' in sentence:
+            return True
+        if '댓글' in sentence and re.search(
+                r'(남겨|달아|알려|써|적어|공유|해\s*주|하세요|주세요)', sentence):
+            return True
+        if '저장' in sentence and re.search(
+                r'(해\s*두|해두|하세요|주세요|눌러|버튼)', sentence):
+            return True
+        if '공유' in sentence and re.search(
+                r'(해\s*주|해주|하세요|주세요|눌러)', sentence):
+            return True
+        return False
+
     def _validate_script(self, data):
         """스크립트 검증 (v6.3 - 캡션 해시태그 완전 제거)"""
         if not isinstance(data, dict):
@@ -1122,6 +1173,13 @@ SNS 캡션 규칙:
             logger.warning(f"  ❌ 스크립트가 접속사/불완결로 마무리됨: ...{data['full_script'][-40:]}")
             return False
 
+        # ─── 상투적 재후킹 표현 반복 거부 (재생성 유도) ───
+        # "하지만 ~ 따로 있습니다"가 거의 모든 영상에 반복되던 문제 방지.
+        for bad in OVERUSED_REHOOK_PATTERNS:
+            if bad in data['full_script']:
+                logger.warning(f"  ❌ 상투적 재후킹 표현 반복: '{bad}'")
+                return False
+
         # ─── 해결형/이분법 슬롯에서 열거형 나열 거부 (재생성 유도) ───
         # 자기진단형(slot 1)에서만 3가지 나열 허용. 그 외 슬롯에서 모델이
         # 관성적으로 "첫째/둘째/셋째, N가지"를 쓰면 거부한다. 숫자 자체
@@ -1149,7 +1207,9 @@ SNS 캡션 규칙:
         if not data.get('body'):
             data['body'] = script
         if not data.get('cta'):
-            data['cta'] = '구독과 좋아요 부탁드려요!'
+            # 댓글 CTA를 나레이션에 강제하지 않는다. cta가 비면 대본 마지막 문장을 그대로 쓴다.
+            tail = [s.strip() for s in re.split(r'[.!?\n]+', data['full_script']) if s.strip()]
+            data['cta'] = tail[-1] if tail else ''
         if not data.get('description'):
             data['description'] = title
         else:
@@ -1189,14 +1249,17 @@ SNS 캡션 규칙:
         comment_cta = data.get('comment_cta', '').strip()
         cta = data.get('cta', '').strip()
 
-        target_cta = cta or comment_cta
-        data['cta'] = cta if cta else target_cta
-        data['comment_cta'] = comment_cta if comment_cta else target_cta
+        # 나레이션에는 cta만 사용한다. comment_cta는 고정댓글용으로 분리해
+        # 대본에 이어붙이지 않는다(댓글 유도 선택화).
+        target_cta = cta
+        data['cta'] = cta
+        # 고정댓글 문구가 없으면 비워 둔다(나레이션 마지막 문장을 질문처럼 재사용하지 않음).
+        data['comment_cta'] = comment_cta
 
         # 더블CTA 검출: 끝 3토막 중 참여 키워드 포함 문장이 2개면 재생성 (U2).
         # '?'로 질문+요청이 갈라지는 관용형(어느 유형인가요? 댓글로~)을 고려해 3토막을 본다.
         tail_sentences = [s.strip() for s in re.split(r'[.!?\n]+', data['full_script']) if s.strip()][-3:]
-        cta_sentence_count = sum(1 for s in tail_sentences if any(kw in s for kw in CTA_PARTICIPATION_KEYWORDS))
+        cta_sentence_count = sum(1 for s in tail_sentences if self._is_cta_sentence(s))
         if cta_sentence_count >= 2:
             logger.warning(f"  ❌ 대본 끝에 CTA 2연타: ...{data['full_script'][-60:]}")
             return False

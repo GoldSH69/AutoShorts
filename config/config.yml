@@ -36,7 +36,9 @@ video:
   fade_duration: 0.5
   fps: 30
   format: "mp4"
-  background_opacity: 0.4
+  # 배경 위에 덮는 검은 오버레이 알파(0.0~1.0). 낮을수록 밝고 선명하다.
+  # 자막 외곽선(outline_width 4)이 있어 0.28에서도 가독성 유지. 용량 영향 없음.
+  background_opacity: 0.28
 
 # ─── 요일별 카테고리 (0=월, 6=일) ───
 categories:
