@@ -13,7 +13,7 @@
 import argparse
 import re
 import sys
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -23,6 +23,8 @@ from utils import logger, get_project_root, get_korea_now  # noqa: E402
 HISTORY_FILE = "history/generated_topics.json"
 PERFORMANCE_FILE = "history/performance.json"
 TOPICS_FILE = "config/topics.json"
+MATURE_AGE_DAYS = 7
+LOW_VIEW_THRESHOLD = 50
 
 # 제목 겹침 계산에서 제외할 흔한 단어
 TITLE_STOPWORDS = frozenset({
@@ -42,6 +44,39 @@ def load_json(path):
 def title_tokens(text):
     """제목 핵심어 (2자 이상 한글·영문, 불용어 제외)."""
     return {w for w in re.findall(r'[가-힣a-z]{2,}', str(text).lower())} - TITLE_STOPWORDS
+
+
+def median(values):
+    ordered = sorted(values)
+    if not ordered:
+        return 0
+    mid = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[mid]
+    return (ordered[mid - 1] + ordered[mid]) / 2
+
+
+def get_row_age_days(entry, publish_date, now=None):
+    age = entry.get("age_days")
+    if age is not None:
+        try:
+            return max(0.0, float(age))
+        except (TypeError, ValueError):
+            pass
+    fetched_at = entry.get("fetched_at")
+    if not fetched_at or not publish_date:
+        return None
+    try:
+        kst = timezone(timedelta(hours=9))
+        fetched = datetime.strptime(str(fetched_at), "%Y-%m-%d %H:%M").replace(tzinfo=kst)
+    except (ValueError, TypeError):
+        return None
+    try:
+        from analytics_collector import get_publish_datetime
+        publish_at = get_publish_datetime(str(publish_date))
+    except (ValueError, TypeError, ImportError):
+        return None
+    return round(max(0.0, (fetched - publish_at).total_seconds() / 86400), 1)
 
 
 def build_report(history_path, performance_path, topics_path, now=None):
@@ -81,6 +116,7 @@ def build_report(history_path, performance_path, topics_path, now=None):
             "video_id": vid, "views": views, "likes": likes,
             "comments": comments, "avg_sec": avg_sec, "rate": rate,
             "eng": eng,
+            "age_days": get_row_age_days(e, t.get("date", ""), now=now),
             "date": t.get("date", ""), "category": t.get("category", ""),
             "no": t.get("no", ""), "title": t.get("title", ""),
         })
@@ -99,12 +135,29 @@ def build_report(history_path, performance_path, topics_path, now=None):
             f"{medal} {r['category']} no.{r['no']} — "
             f"{r['views']:,}회 / 평균 {r['avg_sec']:.1f}초{rate_txt} / 댓글 {r['comments']}")
 
-    # 카테고리 평균 (조회수)
+    mature = [r for r in rows if r.get("age_days") is not None
+              and r["age_days"] >= MATURE_AGE_DAYS]
+    if mature:
+        stats_rows = mature
+        stats_label = f"공개 {MATURE_AGE_DAYS}일 이상 {len(mature)}편"
+    else:
+        stats_rows = rows
+        stats_label = f"전체 {len(rows)}편({MATURE_AGE_DAYS}일 미만 포함, 참고용)"
+    view_values = [r["views"] for r in stats_rows]
+    flops = sum(1 for v in view_values if v < LOW_VIEW_THRESHOLD)
+    med = median(view_values)
+    med_txt = f"{med:,.1f}".rstrip("0").rstrip(".")
+    lines.append(
+        f"📈 {stats_label} 중앙값 {med_txt}회 / "
+        f"{LOW_VIEW_THRESHOLD}회 미만 {flops}편 ({flops / len(view_values) * 100:.0f}%)")
+
+    # 카테고리 평균·중앙값 (조회수)
     cats = {}
-    for r in rows:
+    for r in stats_rows:
         cats.setdefault(r["category"], []).append(r["views"])
     cat_line = " / ".join(
-        f"{c} 평균 {sum(v) // len(v):,}회" for c, v in sorted(cats.items()))
+        f"{c} 평균 {sum(v) // len(v):,}·중앙 {median(v):,.0f}회"
+        for c, v in sorted(cats.items()))
     lines.append(f"📂 {cat_line}")
 
     # 경고: 최근 3편 평균 조회수가 직전 3편의 절반 이하 → 조회수 하락

@@ -13,8 +13,8 @@
 - 발행시각 추정: 히스토리 `date` 당일 `config.yml` 예약 시각(기본 17:55).
   자정 기준 24~48시간 창을 쓰면 예약분(공개 후 약 13~15시간)을
   미성숙 상태로 긁어 0으로 영구 동결하므로, 롤링 30일 + 항상 덮어쓰기로
-  성숙치가 들어오면 자동 교정된다. 쇼츠는 수일 내 수치가 굳으므로
-  첫7일/누적 구분 없이 공개일~현재 누적치로 단순 비교한다.
+  성숙치가 들어오면 자동 교정된다. 매 수집 시점의 `age_days`도 함께 저장해
+  월간 리포트가 공개 7일 미만의 초기 수치를 성숙 표본과 분리할 수 있게 한다.
 
 사용법:
     python scripts/analytics_collector.py            # 드라이런 (대상 목록만)
@@ -75,6 +75,18 @@ def get_publish_datetime(date_str, scheduling_time=DEFAULT_SCHEDULING_TIME):
         hour, minute = 17, 55
     return datetime.strptime(str(date_str), "%Y-%m-%d").replace(
         tzinfo=kst, hour=hour, minute=minute, second=0, microsecond=0)
+
+
+def get_age_days(publish_date, publish_time=DEFAULT_SCHEDULING_TIME, now=None):
+    """공개 시각 추정치 기준 영상 나이(일). 수집 시점 스냅샷 보정용."""
+    if not publish_date:
+        return None
+    now = now or get_korea_now()
+    try:
+        publish_at = get_publish_datetime(str(publish_date), publish_time)
+    except (ValueError, TypeError):
+        return None
+    return round(max(0.0, (now - publish_at).total_seconds() / 86400), 1)
 
 
 def get_scheduling_time(root):
@@ -238,8 +250,8 @@ def fetch_durations(service, video_ids):
 def fetch_metrics(service, video_id, publish_date=None):
     """단일 영상 지표 조회 (실수집 시에만 호출).
 
-    공개일~현재 누적치로 조회한다. 쇼츠는 수일 내 수치가 굳으므로
-    첫7일/누적 구분 없이 단순 비교한다.
+    공개일~현재 누적치로 조회한다. 수집 시점의 영상 나이는 호출부에서
+    `age_days`로 별도 저장해 초기 수치와 성숙치를 구분한다.
     """
     now = get_korea_now()
     start = publish_date or (now - timedelta(days=WINDOW_DAYS)).strftime("%Y-%m-%d")
@@ -302,6 +314,9 @@ def main():
                 t.get("date", ""), scheduling_time).strftime("%Y-%m-%d %H:%M")
             e["window_start"] = str(t.get("date", ""))
             e["window_end"] = now.strftime("%Y-%m-%d")
+            age_days = get_age_days(t.get("date", ""), scheduling_time, now=now)
+            if age_days is not None:
+                e["age_days"] = age_days
             # 성과 JSON만 봐도 제목/카테고리/주제 번호를 바로 분석할 수 있게 저장
             e["title"] = t.get("title", "")
             e["category"] = t.get("category", "")

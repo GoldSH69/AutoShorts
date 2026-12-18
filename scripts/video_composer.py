@@ -155,31 +155,59 @@ class VideoComposer:
             logger.warning(f"  ❌ 정규화 예외: {e}")
             return False
     
-    def _normalize_all(self, background_paths, tmp_dir, target_duration):
+    def _build_shot_plan(self, background_paths, target_duration):
+        """기존 배경 클립을 재사용해 짧은 샷 여러 개로 분할한다."""
+        paths = [str(p) for p in background_paths]
+        n = len(paths)
+        if n < 2:
+            return [{"path": p, "part": 0, "parts": 1} for p in paths]
+        parts = 2
+        if target_duration / (n * parts) > 5.8:
+            parts = 3
+        plan = []
+        for part in range(parts):
+            for p in paths:
+                plan.append({"path": p, "part": part, "parts": parts})
+        return plan
+
+    def _normalize_all(self, background_paths, tmp_dir, target_duration, shot_plan=None):
         """
         모든 배경 영상을 정규화 + 필요한 길이로 트림
         
         Returns:
             list: 정규화된 영상 경로 리스트
         """
-        n = len(background_paths)
+        if shot_plan is None:
+            shot_plan = [{"path": str(p), "part": 0, "parts": 1}
+                         for p in background_paths]
+        n = len(shot_plan)
         segment_duration = target_duration / n + self.fade_duration  # 페이드 오버랩 여유
         
         normalized = []
         
-        for i, bg_path in enumerate(background_paths):
+        for i, shot in enumerate(shot_plan):
+            bg_path = shot["path"]
+            part = int(shot.get("part", 0))
+            parts = max(1, int(shot.get("parts", 1)))
             norm_path = os.path.join(tmp_dir, f"norm_{i:02d}.mp4")
             
-            # 원본 영상 길이 확인
             bg_duration = self._get_duration(bg_path)
+            start_offset = 0.0
+            if parts > 1 and bg_duration > 0:
+                step = bg_duration / parts
+                start_offset = max(0.0, min(part * step, bg_duration - 0.1))
+                if start_offset < 0.05:
+                    start_offset = 0.0
             
-            # 원본이 짧으면 루프 입력
             input_args = []
-            if bg_duration > 0 and bg_duration < segment_duration:
-                loop_count = int(segment_duration / bg_duration) + 1
-                input_args = ['-stream_loop', str(loop_count)]
+            if bg_duration > 0:
+                need_duration = segment_duration + start_offset
+                if bg_duration < need_duration:
+                    loop_count = int(need_duration / bg_duration) + 1
+                    input_args = ['-stream_loop', str(loop_count)]
+            if start_offset > 0:
+                input_args.extend(['-ss', f'{start_offset:.3f}'])
             
-            # 정규화 + 트림 + 랜덤 효과 추가
             effects_filter = self._get_random_effects_filter(segment_duration)
             cmd = [
                 self.ffmpeg_path, '-y',
@@ -212,7 +240,11 @@ class VideoComposer:
                 
                 if result.returncode == 0 and Path(norm_path).exists():
                     norm_dur = self._get_duration(norm_path)
-                    logger.info(f"  ✅ [{i+1}/{n}] 정규화: {Path(bg_path).name} → {norm_dur:.1f}초, {self.fps}fps")
+                    logger.info(
+                        f"  ✅ [{i+1}/{n}] 정규화: {Path(bg_path).name}"
+                        f" (파트 {part+1}/{parts}, +{start_offset:.1f}s)"
+                        f" → {norm_dur:.1f}초, {self.fps}fps"
+                    )
                     normalized.append(norm_path)
                 else:
                     logger.warning(f"  ❌ [{i+1}/{n}] 정규화 실패, 건너뜀")
@@ -229,18 +261,7 @@ class VideoComposer:
             return []
         segment_duration = target_duration / n
         fade = self.fade_duration
-        if n == 2:
-            return [max(0.1, segment_duration - fade)]
-        elif n == 3:
-            offset1 = max(0.1, segment_duration - fade)
-            offset2 = max(offset1 + 0.1, segment_duration * 2 - fade * 2)
-            return [offset1, offset2]
-        else:
-            offsets = [max(0.1, segment_duration - fade)]
-            for i in range(2, n):
-                accumulated = segment_duration * i - fade * (i - 1)
-                offsets.append(max(0.1, accumulated - fade))
-            return offsets
+        return [max(0.1, segment_duration * k - fade) for k in range(1, n)]
 
     # ─── 메인 합성 ───
 
@@ -299,8 +320,8 @@ class VideoComposer:
         logger.info(f"  나레이션: {narration_duration:.1f}초")
         logger.info(f"  목표 영상: {target_duration:.1f}초")
         
-        # 전환 시점 오프셋 계산
-        transition_offsets = self._calculate_transition_offsets(len(valid_paths), target_duration)
+        shot_plan = self._build_shot_plan(valid_paths, target_duration)
+        transition_offsets = self._calculate_transition_offsets(len(shot_plan), target_duration)
         
         # 오디오 믹싱 (BGM + Whoosh 효과음)
         mixed_audio_path = str(Path(output_path).parent / "mixed_audio.mp3")
@@ -311,7 +332,7 @@ class VideoComposer:
             try:
                 result = self._compose_multi(
                     valid_paths, mixed_audio_path, subtitle_path,
-                    output_path, target_duration
+                    output_path, target_duration, shot_plan=shot_plan
                 )
                 if result:
                     self._log_output_size(output_path)
@@ -343,23 +364,26 @@ class VideoComposer:
             logger.warning(f"  크기 확인 실패: {e}")
     
     def _compose_multi(self, background_paths, audio_path, subtitle_path,
-                        output_path, target_duration):
+                        output_path, target_duration, shot_plan=None):
         """
         다중 배경 합성 (fps 정규화 후 xfade)
         
         Returns:
             tuple: (output_path, duration) or None
         """
-        n = len(background_paths)
+        if shot_plan is None:
+            shot_plan = self._build_shot_plan(background_paths, target_duration)
+        n = len(shot_plan)
         fade = self.fade_duration
         segment_duration = target_duration / n
         
-        logger.info(f"  구간 분할: {n}개 × {segment_duration:.1f}초 (페이드: {fade}초)")
+        logger.info(f"  구간 분할: {n}개 × {segment_duration:.1f}초 (페이드: {fade}초, 원본 {len(background_paths)}클립)")
         
         # ★ 핵심: 임시 디렉토리에서 모든 영상을 정규화
         with tempfile.TemporaryDirectory() as tmp_dir:
             logger.info(f"  배경 영상 정규화 시작 (fps={self.fps})...")
-            normalized = self._normalize_all(background_paths, tmp_dir, target_duration)
+            normalized = self._normalize_all(
+                background_paths, tmp_dir, target_duration, shot_plan=shot_plan)
             
             if len(normalized) < 2:
                 logger.warning(f"  정규화된 영상 {len(normalized)}개 < 2, 다중 합성 불가")
@@ -392,55 +416,22 @@ class VideoComposer:
                     f"[{i}:v]trim=0:{trim_duration:.2f},setpts=PTS-STARTPTS[v{i}]"
                 )
             
-            # xfade 연결 (전환 효과 무작위화)
-            if n == 2:
-                offset = max(0.1, segment_duration - fade)
+            offsets = self._calculate_transition_offsets(n, target_duration)
+            if n >= 2:
+                first_label = "merged" if n == 2 else "xf0"
                 trans = self._get_random_xfade_transition()
                 filter_parts.append(
-                    f"[v0][v1]xfade=transition={trans}:duration={fade}:offset={offset:.2f}[merged]"
+                    f"[v0][v1]xfade=transition={trans}:duration={fade}:"
+                    f"offset={offsets[0]:.2f}[{first_label}]"
                 )
-                last_label = "merged"
-                
-            elif n == 3:
-                # 첫 두 개 합치기
-                offset1 = max(0.1, segment_duration - fade)
-                trans1 = self._get_random_xfade_transition()
-                filter_parts.append(
-                    f"[v0][v1]xfade=transition={trans1}:duration={fade}:offset={offset1:.2f}[xf01]"
-                )
-                # 세 번째 합치기
-                offset2 = max(offset1 + 0.1, segment_duration * 2 - fade * 2)
-                trans2 = self._get_random_xfade_transition()
-                filter_parts.append(
-                    f"[xf01][v2]xfade=transition={trans2}:duration={fade}:offset={offset2:.2f}[merged]"
-                )
-                last_label = "merged"
-                
-            elif n >= 4:
-                # 첫 두 개
-                offset = max(0.1, segment_duration - fade)
-                trans = self._get_random_xfade_transition()
-                filter_parts.append(
-                    f"[v0][v1]xfade=transition={trans}:duration={fade}:offset={offset:.2f}[xf0]"
-                )
-                
-                # 나머지 순차 연결
                 for i in range(2, n):
                     prev = f"xf{i-2}"
-                    # xfade 후 결과의 길이 = 이전 결과 + segment - fade
-                    accumulated = segment_duration * i - fade * (i - 1)
-                    curr_offset = max(0.1, accumulated - fade)
+                    curr_label = "merged" if i == n - 1 else f"xf{i-1}"
                     trans_i = self._get_random_xfade_transition()
-                    
-                    if i == n - 1:
-                        curr_label = "merged"
-                    else:
-                        curr_label = f"xf{i-1}"
-                    
                     filter_parts.append(
-                        f"[{prev}][v{i}]xfade=transition={trans_i}:duration={fade}:offset={curr_offset:.2f}[{curr_label}]"
+                        f"[{prev}][v{i}]xfade=transition={trans_i}:duration={fade}:"
+                        f"offset={offsets[i-1]:.2f}[{curr_label}]"
                     )
-                
                 last_label = "merged"
             else:
                 last_label = "v0"
