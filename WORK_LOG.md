@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-12-22 — Gemini 모델 체인 5개로 갱신 (사용자 지정)
+
+- 배경: 사용자 지시로 Gemini 주력·폴백 체인을 `gemini-4-neon → gemini-4-hydrogen → gemini-4-helium → gemini-4-carbon → gemini-3.8-flash`로 통일. 모델 호출 테스트는 절대 금지 원칙에 따라 수행하지 않음.
+- 수정1(`config/config.yml`): 주력 `gemini-4-neon`, 폴백 `gemini-4-hydrogen → gemini-4-helium → gemini-4-carbon → gemini-3.8-flash`(총 5개 체인). 제외 메모를 `gemini-4-argon`(404 제공 중단), 이전 체인(`3.6-flash`·`3.5-flash-lite`) 기준으로 갱신.
+- 수정2(`scripts/list_gemini_models.py`): 모델 조회 표시용 `FREE_TIER`에 `gemini-4-neon`·`gemini-4-helium` 추가(가격 문서 미확인은 `None`), 사용자 지정 체인 반영 주석 추가. 런타임 폴백 로직은 `config.yml`만 읽으므로 변경 없음.
+- 검증(외부 API 호출 0회): `py_compile` 통과, `yaml.safe_load` 통과, `Config.get_gemini_model()`·`get_gemini_fallback_models()`가 지정 체인과 정확히 일치함을 확인.
+- 참고: 실제 생성 성공 여부·폴백 동작은 다음 예약/수동 실행 로그에서 확인 예정.
+
+---
+
 ## 2026-12-18 — 월간 성과 측정 보정 + 고각성 주제·훅 + 8컷 비주얼 (무료·용량 유지)
 
 - 배경: 11/18~12/18 월간 성적표 기준 공개 7일 이상 17편 중앙값 49회, 50회 미만 9편(53%). 하락 원인은 편성 변경이 아니라 약한 주제 클러스터(relationship 35~43, brain 20~26, dark 21~25, love 33~37)로 분석 → 현재 카테고리 편성(relationship 3·love 2·dark 1·brain 1)은 유지.

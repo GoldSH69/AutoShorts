@@ -190,6 +190,9 @@
 ### 60. 월간 성과 측정 보정 + 고각성 주제·훅 + 8컷 비주얼 (2026-12-18)
 * **내용**: 월간 리포트에 수집 시점 `age_days` 기반 공개 7일 이상 성숙 표본 우선 중앙값·50회 미만 비율·카테고리 중앙값 추가(성숙 표본 없으면 전체 폴백). 미발행 28개(brain 29~32, dark 35~38, love 40~47, relationship 48~59)를 `no`/순서 보존한 채 고각성 소재로 리라이트하고, 프롬프트 7종에 고각성 원칙 추가. 기존 4개 배경 클립을 8샷(장시간 12샷)으로 분할·재사용해 ~4~5초 템포로 전환(추가 다운로드·용량 증가 없음). xfade 누적 오프셋 버그 수정으로 최종 길이를 목표와 일치. `topic_audit` 신규 충돌 0, FFmpeg 8샷 12.0초 렌더 검증, 편성 유지.
 
+### 61. Gemini 모델 체인 5개 갱신 (2026-12-22)
+* **내용**: 사용자 지정 체인 `gemini-4-neon → gemini-4-hydrogen → gemini-4-helium → gemini-4-carbon → gemini-3.8-flash`를 `config/config.yml`에 적용. `scripts/list_gemini_models.py`의 `FREE_TIER` 표시 목록에 neon·helium 추가. 모델 호출 테스트 없이 `py_compile`·YAML 파싱·체인 일치 검사만 수행.
+
 ---
 
 ## 🟨 향후 개선 아이디어 (Future Ideas)

@@ -130,20 +130,21 @@ categories:
 
 # ─── Gemini API ───
 gemini:
-  # 주력 모델 (2026-11 확인: 무료 티어 제공, 3.8 Flash의 공식 권장 업그레이드)
-  model: "gemini-4-hydrogen"
+  # 주력 모델 (2026-12-22 사용자 지정 체인)
+  model: "gemini-4-neon"
   
-  # 백업 모델 (순서대로 시도) — 무료 티어 확인된 모델만
+  # 백업 모델 (순서대로 시도) — 2026-12-22 사용자 지정 체인
   fallback_models:
+    - "gemini-4-hydrogen"
+    - "gemini-4-helium"
+    - "gemini-4-carbon"
     - "gemini-3.8-flash"
-    - "gemini-3.6-flash"
-    - "gemini-3.5-flash-lite"
   
   # 체인에서 제외한 모델 (참고 메모)
-  # - gemini-3.7-flash: 무료 티어 확인 안 됨 (유료 전용 가능)
-  # - gemini-3.5-flash: 무료 티어 확인 안 됨
-  # - gemini-3.1-flash-lite: 무료지만 품질 우선순위에서 제외
-  # - gemini-4-argon / gemini-4-carbon: 유료 전용
+  # - gemini-4-argon: 신규 사용자 제공 중단(404)으로 제외
+  # - gemini-3.6-flash / gemini-3.5-flash-lite: 이전 체인, 2026-12-22 체인에서 제외
+  # - gemini-3.7-flash / gemini-3.5-flash: 무료 티어 확인 안 됨
+  # - gemini-3.1-flash-lite: 품질 우선순위에서 제외
   # - gemini-*-latest: 모델이 조용히 교체되어 재현성 훼손
   # - gemini-1.5-flash / gemini-2.0-flash: 목록에서 삭제됨
   
