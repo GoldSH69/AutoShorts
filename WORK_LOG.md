@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-12-23 — AutoBlog 외부 스케줄러 추가 (매일 08:30 KST)
+
+- 배경(사용자 지시): GitHub Actions `schedule` 지연을 피하기 위해 AutoBlog도 Cloudflare Worker(`autoshorts-scheduler`)의 `workflow_dispatch` 호출로 전환. 호출 시각은 KST 매일 **08:30**(UTC `30 23 * * *`)으로 지정.
+- 수정1(`infra/cloudflare-worker/src/index.js`): `TARGETS`에 `"30 23 * * *"` → `autoblog` 대상(repo `GoldSH69/autoblog`, workflow `daily-publish.yml`) 추가. `cronInputs: { scheduled: "true" }`로 외부 호출을 수동 실행과 구분. `scheduled()`가 대상별 크론 입력을 전달하도록 수정.
+- 수정2(`infra/cloudflare-worker/wrangler.toml`): 크론 `"30 23 * * *"` 추가(활성 4개 / 무료 한도 5개).
+- 수정3(AutoBlog `.github/workflows/daily-publish.yml`): `schedule` 제거, `ping` 입력·잡 추가, `scheduled` 입력 추가, `AUTOBLOG_MANUAL`을 `workflow_dispatch && !inputs.scheduled`로 한정.
+- 문서: Worker `README.md`·`PLAN_SCHEDULER.md`, AutoBlog `README.md`·`docs/PROJECT_STATE.md`, mindground `docs/AUTOBLOG_PUBLISH_GUIDE.md` 갱신.
+- 검증(외부 API 호출 0회): `node --check`, TOML 파싱(크론 4개), fetch 스텁 오프라인 단위 검증(크론 매핑·`scheduled: "true"`·`/test`·`/run`), 워크플로 YAML 파싱(`schedule` 없음·`ping`/`scheduled`·`publish` if) 통과.
+- 후속(사용자): PAT에 `GoldSH69/autoblog` 저장소 추가(Actions: Read and write) 후 `npx wrangler deploy` 1회 실행 → 크론 4개 반영(전파 최대 15분). `/test?target=autoblog`로 연결 테스트 가능.
+
+---
+
 ## 2026-12-22 — Gemini 모델 체인 5개로 갱신 (사용자 지정)
 
 - 배경: 사용자 지시로 Gemini 주력·폴백 체인을 `gemini-4-neon → gemini-4-hydrogen → gemini-4-helium → gemini-4-carbon → gemini-3.8-flash`로 통일. 모델 호출 테스트는 절대 금지 원칙에 따라 수행하지 않음.

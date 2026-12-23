@@ -17,9 +17,10 @@ Cloudflare Cron (UTC)
 | `GoldSH69/AutoShorts` | `daily-short-ko.yml` | 매일 09:00 | `0 0 * * *` | 활성 |
 | `GoldSH69/IR-Auto` | `daily-short-ko.yml` | 매일 09:30 | `30 0 * * *` | 활성 |
 | `GoldSH69/AutoShorts` | `performance-monthly.yml` | 토 11:00 | `0 2 * * SAT` | 활성 |
+| `GoldSH69/autoblog` | `daily-publish.yml` | 매일 08:30 | `30 23 * * *` | 활성 |
 | `GoldSH69/AShorts` | `daily-short-en.yml` | (10:00) | — | **중지** (2026-12-03, 조회수 저조) |
 
-- Cloudflare 무료 플랜 크론 트리거는 계정당 5개이며, 현재 **3개 사용**합니다.
+- Cloudflare 무료 플랜 크론 트리거는 계정당 5개이며, 현재 **4개 사용**합니다.
 - Cloudflare 크론은 **UTC** 기준입니다. 위 표의 UTC 값은 `wrangler.toml`에 그대로 등록되어 있습니다.
 - AShorts는 크론만 제거했고 워크플로는 유지합니다. 필요할 때 `/run?target=ashorts` 또는 GitHub에서 수동 실행할 수 있습니다.
 
@@ -37,7 +38,7 @@ Cloudflare 크론은 **`1`=일요일 … `7`=토요일**입니다. 일반 크론
 
 | 항목 | 내용 |
 |---|---|
-| `GITHUB_PAT` (Secret) | Fine-grained PAT · **3개 저장소**(AutoShorts, IR-Auto, AShorts) · 권한 **Actions: Read and write** (Metadata: Read는 자동 포함) |
+| `GITHUB_PAT` (Secret) | Fine-grained PAT · **4개 저장소**(AutoShorts, IR-Auto, AShorts, autoblog) · 권한 **Actions: Read and write** (Metadata: Read는 자동 포함) |
 | `TEST_TOKEN` (Secret) | `/test`, `/run` 수동 엔드포인트 인증용 임의의 긴 문자열 (예: 32자 이상) |
 
 - PAT은 **무기한(no expiration)** 으로 발급하되, 절대 저장소에 커밋하지 않습니다.
@@ -58,7 +59,7 @@ npx wrangler deploy
 ```
 
 배포 후 Cloudflare 대시보드 → Workers & Pages → `autoshorts-scheduler` → **Settings → Triggers**에서
-크론 3개가 등록됐는지 확인합니다. (`wrangler deploy`가 `[triggers]`를 자동 반영)
+크론 4개가 등록됐는지 확인합니다. (`wrangler deploy`가 `[triggers]`를 자동 반영)
 
 > 대시보드 목록은 **UTC**로 표시됩니다. 예: `At 12:00 AM` = 00:00 UTC = **09:00 KST**.
 > Cloudflare 크론에는 설명(라벨) 필드가 없으므로, 어떤 크론이 어떤 작업인지는
@@ -81,6 +82,8 @@ curl -H "x-test-token: <TEST_TOKEN>" \
   "https://<worker>.workers.dev/test?target=ir-auto"
 curl -H "x-test-token: <TEST_TOKEN>" \
   "https://<worker>.workers.dev/test?target=performance"
+curl -H "x-test-token: <TEST_TOKEN>" \
+  "https://<worker>.workers.dev/test?target=autoblog"
 # AShorts는 자동 중지(수동 전용) — 필요할 때만 확인
 # curl -H "x-test-token: <TEST_TOKEN>" \
 #   "https://<worker>.workers.dev/test?target=ashorts"
@@ -97,6 +100,8 @@ curl -H "x-test-token: <TEST_TOKEN>" \
 ```bash
 curl -H "x-test-token: <TEST_TOKEN>" \
   "https://<worker>.workers.dev/run?target=autoshorts"
+curl -H "x-test-token: <TEST_TOKEN>" \
+  "https://<worker>.workers.dev/run?target=autoblog"
 ```
 
 ## 5. 로그
@@ -119,5 +124,5 @@ Cloudflare 대시보드 → Worker → **Logs**에서도 확인할 수 있습니
 ## 7. 롤백
 
 Worker를 잠시 멈추려면 Cloudflare 대시보드에서 크론 트리거를 삭제하거나 Worker를 삭제합니다.
-GitHub `schedule`은 3개 저장소에서 모두 제거됐으므로, Worker를 끄면 **자동 실행은 멈추고 수동 실행만** 남습니다.
+GitHub `schedule`은 4개 저장소에서 모두 제거됐으므로, Worker를 끄면 **자동 실행은 멈추고 수동 실행만** 남습니다.
 (지연 실행 문제로 되돌리는 경우가 아니라면 `schedule`을 다시 넣지 마세요.)

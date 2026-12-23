@@ -11,6 +11,7 @@ workers_dev = true
 crons = [
   "0 0 * * *",   # AutoShorts 일일      — 09:00 KST
   "30 0 * * *",  # IR-Auto 일일         — 09:30 KST
+  "30 23 * * *", # AutoBlog 일일        — 08:30 KST (UTC 23:30 = KST 익일)
   # "0 1 * * *", # AShorts 일일         — 10:00 KST (2026-12-03 중지: 조회수 저조. 재개 시 주석 해제)
   "0 2 * * SAT", # AutoShorts 월간 성과 — 토 11:00 KST
 ]

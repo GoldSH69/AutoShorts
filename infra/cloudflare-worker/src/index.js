@@ -3,7 +3,7 @@
  *
  * 역할
  *  - Cloudflare Cron이 정해진 시각에 깨어나 GitHub Actions `workflow_dispatch`를 호출한다.
- *  - GitHub `schedule`은 6~15시간 지연되므로 3개 저장소에서 모두 제거했다.
+ *  - GitHub `schedule`은 6~15시간 지연되므로 4개 저장소에서 모두 제거했다.
  *  - 발행(예약 게시) 로직은 기존 워크플로가 그대로 담당한다. 이 Worker는 "언제 시작할지"만 정한다.
  *
  * 엔드포인트 (TEST_TOKEN 필요)
@@ -11,7 +11,7 @@
  *  - GET /test?target=<key>    : `ping=true`로 dispatch → 본 작업 skip, 외부 API 호출 0회
  *  - GET /run?target=<key>     : 실제 실행 dispatch (본 작업 수행)
  *
- * target key: autoshorts | ir-auto | ashorts | performance
+ * target key: autoshorts | ir-auto | performance | autoblog | ashorts
  *
  * 주의
  *  - `/test`는 각 워크플로에 `ping` 입력과 `ping` 잡이 추가된 뒤에만 안전하다.
@@ -52,6 +52,16 @@ const TARGETS = {
     repo: "GoldSH69/AutoShorts",
     workflow: "performance-monthly.yml",
     scheduled: true,
+  },
+  // 08:30 KST — AutoBlog 일일 (UTC 23:30 = KST 익일 08:30). 외부 호출은 수동 실행과 구분한다.
+  "30 23 * * *": {
+    key: "autoblog",
+    label: "AutoBlog 일일",
+    kst: "매일 08:30",
+    repo: "GoldSH69/autoblog",
+    workflow: "daily-publish.yml",
+    scheduled: true,
+    cronInputs: { scheduled: "true" },
   },
 };
 
@@ -275,7 +285,7 @@ export default {
       label: target.label,
       kst: target.kst,
     });
-    const result = await runDispatch(env, target, {});
+    const result = await runDispatch(env, target, target.cronInputs || {});
     log(result.ok ? "info" : "error", "cron dispatch 결과", {
       target: target.key,
       ok: result.ok,
