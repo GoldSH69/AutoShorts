@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-12-23 — Gemini 모델 체인 무료 티어 기준 재정렬
+
+- 배경(사용자 지시): AI Studio 무료 티어에서 `gemini-4-neon`·`gemini-4-carbon` 한도가 `0/0`(무료 사용 불가)이고 무료 모델은 분당 5회·일일 20회 제한. AutoBlog에 적용한 무료 티어 기준 체인을 AutoShorts·IR-Auto·AShorts에 동일 적용.
+- 수정1(`config/config.yml`): 주력 `gemini-4-neon` → `gemini-4-helium`, 폴백 `gemini-4-hydrogen → gemini-3.8-flash → gemini-3.6-flash → gemini-3.5-flash-lite`(총 5개 체인). `neon`·`carbon` 제외.
+- 수정2(`scripts/list_gemini_models.py`): `FREE_TIER`의 `helium`을 `True`, `neon`을 `False`로 갱신.
+- 검증(모델 호출 0회): `py_compile`·YAML 파싱·체인 일치 검사.
+
+---
+
 ## 2026-12-23 — AutoBlog 외부 스케줄러 추가 (매일 08:30 KST)
 
 - 배경(사용자 지시): GitHub Actions `schedule` 지연을 피하기 위해 AutoBlog도 Cloudflare Worker(`autoshorts-scheduler`)의 `workflow_dispatch` 호출로 전환. 호출 시각은 KST 매일 **08:30**(UTC `30 23 * * *`)으로 지정.

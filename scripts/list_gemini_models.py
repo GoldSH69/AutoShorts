@@ -38,13 +38,13 @@ TIMEOUT = 30
 
 # ─── 무료 티어 여부 (출처: ai.google.dev/gemini-api/docs/pricing, 2026-11-16 확인) ───
 # True=무료 제공, False=유료 전용, "limited"=기존 사용자 제한, None=문서에서 미확인
-# 2026-12-22: 사용자 지정 체인(neon → hydrogen → helium → carbon → 3.8-flash) 반영.
+# 2026-12-23: 무료 티어 기준 체인(helium → hydrogen → 3.8-flash → 3.6-flash → 3.5-flash-lite) 반영.
 #             가격 문서에서 확인되지 않은 모델은 None으로 둔다.
 FREE_TIER = {
     # Gemini 4
-    "gemini-4-neon": None,
+    "gemini-4-neon": False,
     "gemini-4-hydrogen": True,
-    "gemini-4-helium": None,
+    "gemini-4-helium": True,
     "gemini-4-carbon": False,
     "gemini-4-argon": False,
     # Gemini 3 Flash 계열
