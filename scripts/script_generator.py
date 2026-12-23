@@ -139,6 +139,11 @@ class ScriptGenerator:
         self.thinking_budget = config.get('gemini', 'thinking_budget', default=2048)
         self.thinking_level = config.get('gemini', 'thinking_level', default='low')
         self.max_total_seconds = config.get('gemini', 'max_total_seconds', default=900)
+        self.min_model_interval = config.get('gemini', 'min_model_interval', default=15)
+        self.max_calls_per_job = config.get('gemini', 'max_calls_per_job', default=8)
+        self._last_model_call_at = {}
+        self._job_call_count = 0
+        self._job_budget_exhausted = False
 
         # google-genai Client 생성 (HttpOptions.timeout 단위: ms)
         timeout_ms = int(self.request_timeout * 1000)
@@ -189,6 +194,31 @@ class ScriptGenerator:
         """재시도해도 결과가 바뀌지 않는 실패 표시"""
         self.last_error_hard = True
         self.last_error_reason = reason
+
+    def _reset_job_budget(self):
+        """작업 시작 시 호출 예산·RPM 추적 상태 초기화"""
+        self._last_model_call_at = {}
+        self._job_call_count = 0
+        self._job_budget_exhausted = False
+
+    def _prepare_api_call(self, model_name):
+        """RPM 보호(동일 모델 최소 간격) + RPD 보호(작업당 호출 예산)"""
+        if self._job_budget_exhausted or self._job_call_count >= self.max_calls_per_job:
+            self._job_budget_exhausted = True
+            self._mark_hard_fail(f'작업 호출 예산 초과({self.max_calls_per_job}회)')
+            logger.error(f"  ⛔ 작업 호출 예산 초과 ({self._job_call_count}/{self.max_calls_per_job}) → API 호출 생략")
+            return False
+
+        last = self._last_model_call_at.get(model_name)
+        if last is not None:
+            wait_sec = self.min_model_interval - (time.monotonic() - last)
+            if wait_sec > 0:
+                logger.info(f"  ⏳ RPM 보호: {model_name} 재호출까지 {wait_sec:.1f}초 대기")
+                time.sleep(wait_sec)
+
+        self._job_call_count += 1
+        self._last_model_call_at[model_name] = time.monotonic()
+        return True
     
     # ─── 프롬프트 ───
     
@@ -505,6 +535,9 @@ SNS 캡션 규칙:
             think_str = "+thinking" if (thinking or gemini4) else ""
             logger.info(f"  호출: {model_name} [{mode_str}{think_str}]")
 
+            if not self._prepare_api_call(model_name):
+                return None
+
             response = self.client.models.generate_content(
                 model=model_name,
                 contents=prompt,
@@ -595,6 +628,9 @@ SNS 캡션 규칙:
             }
             if use_json_mode:
                 config_kwargs['response_mime_type'] = 'application/json'
+
+            if not self._prepare_api_call(model_name):
+                return None
 
             response = self.client.models.generate_content(
                 model=model_name,
@@ -825,6 +861,7 @@ SNS 캡션 규칙:
     
     def generate(self, category_id=None, weekday=None, language='ko', save_history=True):
         """스크립트 생성 (v6.5 - 요일별 순차 지정 + 중복 체크)"""
+        self._reset_job_budget()
         
         if category_id is None:
             category_id = self.config.get_category_id(weekday)
@@ -900,7 +937,7 @@ SNS 캡션 규칙:
         logger.info(f"시도할 모델: {models}")
         
         result = None
-        max_dedup_attempts = 3  # 중복 시 최대 재시도
+        max_dedup_attempts = 2  # 중복 시 1회만 재생성
         started_at = time.monotonic()  # 전체 시도 예산 기준
 
         for dedup_attempt in range(max_dedup_attempts):
@@ -908,6 +945,8 @@ SNS 캡션 규칙:
                 logger.info(f"  🔄 중복 감지, 동일 소재로 재작성 시도: '{forced_topic}' (시도 {dedup_attempt+1})")
 
             for model_name in models:
+                if self._job_budget_exhausted:
+                    break
                 if self._budget_exceeded(started_at):
                     logger.error(f"⏱ 전체 시도 예산 {self.max_total_seconds}초 초과 → 모델 시도 중단")
                     break
@@ -950,6 +989,8 @@ SNS 캡션 규칙:
                 if model_hard_fail:
                     time.sleep(1)
                     continue
+                if self._job_budget_exhausted:
+                    break
                 if self._budget_exceeded(started_at):
                     break
 
@@ -975,6 +1016,8 @@ SNS 캡션 규칙:
                     result = None  # 재생성
                     continue
                 break  # 중복 아니면 완료
+            logger.error("  ⛔ 모든 모델 실패 → 중복 라운드 재시도 없이 종료")
+            break
 
         if not result:
             elapsed = int(time.monotonic() - started_at)

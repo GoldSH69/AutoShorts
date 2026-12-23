@@ -54,6 +54,10 @@ env:
   YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
   YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
 
+concurrency:
+  group: gemini-pipeline
+  cancel-in-progress: false
+
 jobs:
   ping:
     name: 🏓 Ping (연결 테스트)

@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-12-23 — Gemini 호출 RPM·TPM·RPD 최적화
+
+- 배경(사용자 지시): 무료 티어 한도(모델별 RPM 5/분·RPD 20/일)에서 할당량 실패 시 중복 라운드가 모델 체인을 3회 반복해 작업당 최대 15회 호출되던 문제를 차단.
+- 수정1(`scripts/script_generator.py`): 같은 모델 재호출 전 최소 15초 간격(`min_model_interval`) 보장, 작업당 API 호출 8회 상한(`max_calls_per_job`) 적용. 429/401/403/404 등 재시도 무의미 오류는 기존처럼 다음 모델로 넘기고, 모든 모델 실패 시 중복 라운드 재시도 없이 즉시 종료. 중복 제목 재생성 3회 → 1회(`max_dedup_attempts=2`).
+- 수정2(`config/config.yml`): `retry_count: 2 → 1`, `max_output_tokens: 16384 → 8192`, `min_model_interval: 15`, `max_calls_per_job: 8` 추가.
+- 수정3(`.github/workflows/daily-short-ko.yml`, `manual-trigger.yml`): `concurrency` 그룹(`gemini-pipeline`, `cancel-in-progress: false`) 추가로 예약·수동 동시 실행 방지.
+- 검증(모델 호출 0회): `py_compile`·YAML 파싱·목(mock) 기반 호출 상한/간격/할당량 중단 시뮬레이션.
+
+---
+
 ## 2026-12-23 — Gemini 모델 체인 무료 티어 기준 재정렬
 
 - 배경(사용자 지시): AI Studio 무료 티어에서 `gemini-4-neon`·`gemini-4-carbon` 한도가 `0/0`(무료 사용 불가)이고 무료 모델은 분당 5회·일일 20회 제한. AutoBlog에 적용한 무료 티어 기준 체인을 AutoShorts·IR-Auto·AShorts에 동일 적용.
